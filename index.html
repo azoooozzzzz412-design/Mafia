@@ -35,7 +35,7 @@
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
 <script defer src="config.js"></script>
 <!-- صفحة اللعب 3 ملفات: هذي الصفحة + الشكل (index.css) + الكود (index.js آخر الصفحة). ارفعهم الثلاثة مع بعض -->
-<link rel="stylesheet" href="index.css?v=24">
+<link rel="stylesheet" href="index.css?v=25">
 </head>
 
 <body>
@@ -86,7 +86,7 @@
     <div class="ld-nav-in">
       <a class="ld-brand" href="#top"><span class="logo-mark"><svg><use href="#i-moon"/></svg></span>طاولة السهرة</a>
       <nav class="ld-links" aria-label="أقسام الصفحة">
-        <a href="#ldGamesSec">الألعاب</a><a href="#ldFeatures">المميزات</a><a href="#ldHow">كيف تشتغل</a><a href="#ldPrices">الأسعار</a><a href="#ldFaq">الأسئلة</a>
+        <a href="#ldGamesSec" data-cms="nav.games" data-cms-max="24">الألعاب</a><a href="#ldFeatures" data-cms="nav.features" data-cms-max="24">المميزات</a><a href="#ldHow" data-cms="nav.how" data-cms-max="24">كيف تشتغل</a><a href="#ldPrices" data-cms="nav.prices" data-cms-max="24">الأسعار</a><a href="#ldFaq" data-cms="nav.faq" data-cms-max="24">الأسئلة</a>
       </nav>
       <div class="ld-nav-cta">
         <button class="ld-login" type="button" data-lang-btn translate="no">English</button>
@@ -219,6 +219,17 @@
         <p class="ld-lead" data-cms="games.lead">كل لعبة معها وش تشمل الجولة، ووش تجرّبون منها مجانًا.</p>
       </div>
       <div class="ld-games" id="ldGames"></div>
+      <div id="ldGameDescs" hidden aria-hidden="true">
+        <p data-cms="games.trivia.desc" data-cms-max="200">لوحة فئات ونقاط — اختاروا خانة وجاوبوا صح تكسبوا نقاطها.</p>
+        <p data-cms="games.emoji.desc" data-cms-max="200">كل صورة تمثّل كلمة — ركّبوا الصور وحزروا المدينة أو الشخصية أو المثل.</p>
+        <p data-cms="games.letters.desc" data-cms-max="200">لوحة خلايا فيها حروف — جاوب سؤال الحرف وخذ الخلية، وأول فريق يوصّل بين ضفتيه يفوز.</p>
+        <p data-cms="games.flags.desc" data-cms-max="200">يطلع علم وأول فريق يعرف الدولة ياخذ النقطة — فيه سهل ومتوسط وصعب.</p>
+        <p data-cms="games.heads.desc" data-cms-max="200">الجوال على الجبهة وفريقك يعطيك تلميحات — اقلبه لتحت إذا عرفتها ولفوق إذا بتعدّيها.</p>
+        <p data-cms="games.charades.desc" data-cms-max="200">مثّل الفيلم أو المسلسل بدون كلام، وفريقك يحاول يخمّن قبل الوقت.</p>
+        <p data-cms="games.million.desc" data-cms-max="200">سؤال وأربع خيارات تصعب درجة درجة — على الكرسي الحار بالمساعدات، أو الكل يجاوب من جواله.</p>
+        <p data-cms="games.mafia.desc" data-cms-max="200">وزّع أدوار المافيا والمحقق والطبيب سرًا، وكل لاعب يشوف دوره بجواله.</p>
+        <p data-cms="games.rope.desc" data-cms-max="200">من 2 لين 8 لاعبين مربوطين بحبل — امشوا مع بعض، اقفزوا، وامسكوا اللي يطيح لين توصلون. جوالاتكم أيادي تحكم.</p>
+      </div>
     </section>
 
     <section class="ld-section" id="ldHow">
@@ -255,6 +266,13 @@
         <details><summary>كيف أدفع؟</summary><p id="ldPayFaq">بالتحويل من تطبيقك (مثل stc bank) على الرقم اللي يطلع لك وقت الشراء، وبعدها ترسل لصاحب الطاولة بالواتساب بضغطة، وتنضاف الجولات لحسابك أول ما يتأكد من التحويل.</p></details>
         <details><summary>أقدر أسترجع المبلغ؟</summary><p>إذا ما استخدمت ولا جولة من الباقة، تقدر تطلب الاسترجاع خلال 7 أيام من الشراء. التفاصيل في <a href="terms.html#refund">الشروط وسياسة الاسترجاع</a>.</p></details>
       </div>
+    </section>
+
+    <section class="ld-section" id="ldAbout" hidden data-cms-show="about.body">
+      <div class="ld-head">
+        <h2 class="ld-h2" data-cms="about.title" data-cms-max="60">من نحن</h2>
+      </div>
+      <div class="ld-about" data-cms-rich="about.body" data-cms-max="1200"></div>
     </section>
 
     <section class="ld-final reveal">
@@ -953,7 +971,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="sec.js?v=26"></script>
-<script src="cfg.js?v=7"></script>
-<script src="index.js?v=33"></script>
+<script src="cfg.js?v=8"></script>
+<script src="index.js?v=34"></script>
 </body>
 </html>

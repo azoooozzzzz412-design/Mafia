@@ -659,7 +659,8 @@
     var code = roundErrCode(e);
     if(code === "no_credits"){ ACCT.credits = 0; updateBalanceUI(); openShop(); }
     if(code === "trial_used" && !ACCT.trials.length) loadAccount().catch(function(){});
-    toast(ROUND_ERRORS[code] || ("ما قدرنا نبدأ الجولة — " + ((e && e.message) || "تأكد من الإنترنت")));
+    var mm = code === "maintenance" && CATALOG && CATALOG.maintenance && CATALOG.maintenance.on === true && typeof CATALOG.maintenance.msg === "string" ? CATALOG.maintenance.msg.trim().slice(0, 200).trim() : "";   /* (C4b) نص المالك وقت الصيانة (toast = textContent)؛ كتالوج قديم بدون صيانة = النص الافتراضي */
+    toast(mm || ROUND_ERRORS[code] || ("ما قدرنا نبدأ الجولة — " + ((e && e.message) || "تأكد من الإنترنت")));
   }
   /* تأكيد بنافذة (بدل confirm) */
   var askCb = null;
@@ -6539,12 +6540,13 @@
     document.getElementById("ldGames").innerHTML = games.map(function(g){
       var info = GAME_INFO[g], cl = gameCountLine(g), rl = gameRoundsLine(g), z = cfgSize(g);
       return '<article class="ld-game reveal" style="' + accentStyle(g) + '">' + gTile(g)
-        + '<h3>' + info.name + '</h3><p>' + info.desc + '</p><ul>'
+        + '<h3>' + info.name + '</h3><p data-cms="games.' + g + '.desc">' + info.desc + '</p><ul>'
         + '<li><b>الجولة:</b><span>' + roundDesc(g, z ? z.def : null) + '</span></li>'
         + '<li><b>مجانًا:</b><span>' + trialDesc(g) + '</span></li>'
         + (cl ? '<li><b>المحتوى:</b><span>' + cl + (rl ? " — " + rl : "") + '</span></li>' : '')
         + '</ul></article>';
     }).join("");
+    try{ if(window.SahraCfg) window.SahraCfg.again(); }catch(e){}   /* (C4b) نصوص اللوحة ترجع للبطاقات بعد كل رسم */
     renderGameCounts(games.length);   /* (M1) العدد من الألعاب الظاهرة فعلًا، مو رقم ثابت */
     var one = games.map(function(g){ return '<span>' + icon(GAME_INFO[g].ic) + GAME_INFO[g].name + '</span>'; }).join("");
     document.getElementById("ldMarquee").innerHTML = one + one + one + one;

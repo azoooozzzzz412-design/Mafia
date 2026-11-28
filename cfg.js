@@ -31,6 +31,7 @@
       if(has.call(e, "_cms0")){ e.textContent = e._cms0; delete e._cms0; }
     }
     try{ revertC4(); }catch(x){}
+    try{ revertRich(); }catch(x){}
     var list = document.querySelector("[data-cms-list=faq]");
     if(!list) return;
     var gen = list.querySelectorAll("details[data-cms-gen]"), hid = list.querySelectorAll("details[data-cms-hid]");
@@ -66,20 +67,58 @@
     for(i = 0; i < orig.length; i++){ orig[i].hidden = true; orig[i].setAttribute("data-cms-hid", "1"); }
   }
 
+  /* النصوص المنشورة على عناصر data-cms (تُستدعى من apply ومن again: العناصر اللي يعيد index.js رسمها ترجع لها نصوصها) */
+  function applyTexts(data){
+    var text = isObj(data.text) ? data.text : {}, els = document.querySelectorAll("[data-cms]"), navEd = false;
+    for(var i = 0; i < els.length; i++){
+      var e = els[i], k = e.getAttribute("data-cms");
+      if(!has.call(text, k)) continue;
+      var v = pick(text[k], MAX);
+      if(v == null) continue;
+      if(!has.call(e, "_cms0")) e._cms0 = e.textContent;
+      if(e.textContent !== v) e.textContent = v;
+      if(k.indexOf("nav.") === 0) navEd = true;
+    }
+    if(navEd){ var hd = document.getElementById("ldNav"); if(hd) hd.classList.add("cfg-x"); }   /* تسميات الهيدر عدّلها المالك: تنسيق يمنع الكسر (index.css) */
+    /* «من نحن» بالإنجليزي: ما نُشر عنوان إنجليزي والعنوان لسا الافتراضي العربي */
+    if(lang() === "en"){
+      var ab = document.querySelectorAll('[data-cms="about.title"]');
+      for(i = 0; i < ab.length; i++) if(ab[i].textContent.trim() === "من نحن"){ if(!has.call(ab[i], "_cms0")) ab[i]._cms0 = ab[i].textContent; ab[i].textContent = "About us"; }
+    }
+  }
+  /* نصوص منسّقة مستقلة: عنصر data-cms-rich="KEY" يأخذ data.rich[KEY] (سقفه data-cms-max)؛ وعنصر data-cms-show="KEY" يظهر فقط لو KEY ظهر فيه شي */
+  function maxOf(e, d){ var n = parseInt(e.getAttribute("data-cms-max"), 10); return n >= 1 && n <= 5000 ? n : d; }
+  function applyRich(data){
+    var rich = isObj(data.rich) ? data.rich : {}, text = isObj(data.text) ? data.text : {}, i, e, k, v;
+    var bx = document.querySelectorAll("[data-cms-rich]");
+    for(i = 0; i < bx.length; i++){
+      e = bx[i]; k = e.getAttribute("data-cms-rich"); e.textContent = "";
+      v = has.call(rich, k) ? pick(rich[k], maxOf(e, 1200)) : null;
+      if(v != null) richTo(e, v);
+    }
+    var sh = document.querySelectorAll("[data-cms-show]");
+    for(i = 0; i < sh.length; i++){
+      e = sh[i]; k = e.getAttribute("data-cms-show");
+      var rb = document.querySelector('[data-cms-rich="' + k.replace(/[^\w.\-]/g, "") + '"]');
+      var ok = rb ? !!rb.firstChild : (has.call(text, k) && pick(text[k], MAX) != null);
+      if(!has.call(e, "_cmsh0")) e._cmsh0 = e.hidden;
+      e.hidden = !ok;
+    }
+  }
+  function revertRich(){
+    var bx = document.querySelectorAll("[data-cms-rich]"), i;
+    for(i = 0; i < bx.length; i++) bx[i].textContent = "";
+    var sh = document.querySelectorAll("[data-cms-show]");
+    for(i = 0; i < sh.length; i++) if(has.call(sh[i], "_cmsh0")){ sh[i].hidden = sh[i]._cmsh0; delete sh[i]._cmsh0; }   /* عنصر ما لمسناه يبقى على حالته بالصفحة */
+  }
+
   function apply(c){
     try{
       var data = c && (valid(c) ? c.data : (isObj(c) ? c : null));
       if(!data) return;
       revert();
-      var text = isObj(data.text) ? data.text : {}, els = document.querySelectorAll("[data-cms]");
-      for(var i = 0; i < els.length; i++){
-        var e = els[i], k = e.getAttribute("data-cms");
-        if(!has.call(text, k)) continue;
-        var v = pick(text[k], MAX);
-        if(v == null) continue;
-        if(!has.call(e, "_cms0")) e._cms0 = e.textContent;
-        e.textContent = v;
-      }
+      applyTexts(data);
+      try{ applyRich(data); }catch(x){ try{ revertRich(); }catch(y){} }
       applyList(data);
       LAST = data;
       try{ applyC4(data); }catch(x){ try{ revertC4(); }catch(y){} }
@@ -89,6 +128,11 @@
 
   /* cat: الكتالوج، rpc: دالة ترجع وعد بنتيجة site_config() من نفس عميل Supabase اللي بـindex.js */
   function onCatalog(cat, rpc){
+    try{ if(!PV){ MAINT = cat && isObj(cat.maintenance) ? cat.maintenance : null; } }catch(e){ MAINT = null; }
+    onCatalog0(cat, rpc);
+    try{ if(!PV) renderNotice(); }catch(e){}   /* شريط الصيانة يشتغل حتى بدون نشر (cfg_v = 0) */
+  }
+  function onCatalog0(cat, rpc){
     try{
       if(PV) return;   /* المعاينة: الصفحة تعرض المسودة فقط */
       var v = cat && +cat.cfg_v;
@@ -125,7 +169,7 @@
   });
 
   /* ================= (C4) الإعلان + الأقسام القانونية + روابط الفوتر والتواصل ================= */
-  var LAST = null, PVNOW = null, PVFOCUS = null, NOTE = null, OFF, offBusy = false, ntTimer = 0, ntWatch = false, ORDER = null;
+  var MAINT = null, LAST = null, PVNOW = null, PVFOCUS = null, NOTE = null, OFF, offBusy = false, ntTimer = 0, ntWatch = false, ORDER = null;
   var NKEY = "sahra-notice-v1", ZKEY = "sahra-cfg-none", SRK = "sahra-srv-off";
   var NSTYLE = { info: 1, warn: 1, promo: 1 }, NICON = { banner: "📢", maintenance: "🛠️", welcome: "👋", new_game: "🎮", offer: "🏷️", season: "🌙" };
   var SOC = { x: "X", instagram: "Instagram", tiktok: "TikTok", snapchat: "Snapchat", youtube: "YouTube" };
@@ -219,8 +263,46 @@
     return !!(h && !h.hidden && !document.body.classList.contains("on-landing") && !document.body.classList.contains("in-game"));
   }
   function removeNotice(){ if(NOTE && NOTE.parentNode) NOTE.parentNode.removeChild(NOTE); NOTE = null; }
+  /* شريط الصيانة: من catalog().maintenance (بدون نشر). النص نص المالك (≤200) أو الافتراضي؛ له أولوية على الإعلانات، ويقفله الزائر (يُتذكر حسب النص) */
+  function maintText(){
+    if(PV || !MAINT || MAINT.on !== true) return null;
+    var m = typeof MAINT.msg === "string" ? MAINT.msg.trim().slice(0, 200).trim() : "";
+    return m || (lang() === "en" ? "The site is under short maintenance — back soon 🛠️" : "الموقع تحت صيانة قصيرة — نرجع لك بأقرب وقت 🛠️");
+  }
+  function watchNote(){
+    if(ntWatch) return; ntWatch = true;
+    try{
+      var mo = new MutationObserver(function(){ if(NOTE) NOTE.hidden = !(PV || onHomeNow()); });
+      ["landing", "view-home"].forEach(function(id){ var e = document.getElementById(id); if(e) mo.observe(e, { attributes: true, attributeFilter: ["hidden"] }); });
+      mo.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+    }catch(e){}
+    document.addEventListener("visibilitychange", function(){ if(!document.hidden) renderNotice(); });
+  }
+  function renderMaint(text){
+    if(!NOTE){ NOTE = document.createElement("div"); NOTE.setAttribute("role", "status"); var an = document.getElementById("landing"); an.parentNode.insertBefore(NOTE, an); }
+    var sig = ["maint", text, lang()].join("|");
+    if(NOTE._sig !== sig){
+      NOTE._sig = sig; NOTE.textContent = ""; NOTE.className = "cfg-notice is-warn"; NOTE.setAttribute("data-notice-id", "maintenance");
+      var ic = document.createElement("span"); ic.className = "nt-ic"; ic.setAttribute("aria-hidden", "true"); ic.textContent = NICON.maintenance;
+      var tx = document.createElement("span"); tx.className = "nt-tx"; tx.textContent = text;
+      var bd = document.createElement("span"); bd.className = "nt-body"; bd.appendChild(tx);
+      NOTE.appendChild(ic); NOTE.appendChild(bd);
+      var x = document.createElement("button"); x.type = "button"; x.className = "nt-x"; x.textContent = "×";
+      x.setAttribute("aria-label", lang() === "en" ? "Dismiss" : "إغلاق");
+      var h = hash(text);
+      x.addEventListener("click", function(){ rememberDismiss("_maint", h); NOTE._sig = ""; renderNotice(); });   /* «_maint»: ما يتصادم مع معرّف إعلان (المعرّفات [a-z0-9-] فقط) */
+      NOTE.appendChild(x);
+    }
+    NOTE.hidden = !onHomeNow();
+    watchNote();
+  }
   function renderNotice(){
     clearTimeout(ntTimer);
+    var mt = maintText();
+    if(mt && document.getElementById("landing")){
+      var dm0 = dismissedMap();
+      if(!(has.call(dm0, "_maint") && dm0._maint === hash(mt))){ renderMaint(mt); return; }
+    }
     var items = lst(LAST, "notice.items");
     if(!items || !document.getElementById("landing")){ removeNotice(); return; }   /* الرئيسية فقط (صفحة اللعب) */
     var anyT = false; for(var q = 0; q < items.length; q++) if(isObj(items[q]) && items[q].on !== false && (items[q].from || items[q].to)) anyT = true;
@@ -250,15 +332,7 @@
     }
     NOTE.hidden = !(PV || onHomeNow());
     scheduleNotice(r.next);
-    if(!ntWatch){
-      ntWatch = true;
-      try{
-        var mo = new MutationObserver(function(){ if(NOTE) NOTE.hidden = !(PV || onHomeNow()); });
-        ["landing", "view-home"].forEach(function(id){ var e = document.getElementById(id); if(e) mo.observe(e, { attributes: true, attributeFilter: ["hidden"] }); });
-        mo.observe(document.body, { attributes: true, attributeFilter: ["class"] });
-      }catch(e){}
-      document.addEventListener("visibilitychange", function(){ if(!document.hidden && LAST) renderNotice(); });
-    }
+    watchNote();
   }
   function scheduleNotice(next){
     if(PV || !isFinite(next)) return;
@@ -396,13 +470,48 @@
     LAST = null; removeNotice(); clearTimeout(ntTimer);
     revertLegal();
     n = document.querySelectorAll("[data-cms-genf]"); for(i = 0; i < n.length; i++){ var a = n[i]; if(a._sp && a._sp.parentNode) a._sp.parentNode.removeChild(a._sp); if(a.parentNode) a.parentNode.removeChild(a); }
+    n = document.querySelectorAll("[data-cms-geng]"); for(i = 0; i < n.length; i++) if(n[i].parentNode) n[i].parentNode.removeChild(n[i]);
+    var hx = document.getElementById("ldNav"); if(hx) hx.classList.remove("cfg-x");
     n = document.querySelectorAll("[data-cms-genc]"); for(i = 0; i < n.length; i++) if(n[i].parentNode) n[i].parentNode.removeChild(n[i]);
     var cb = document.getElementById("contactBox");
     if(cb && has.call(cb, "_cms0h")){ if(cb.querySelector("a[data-cms-genw]")) cb.innerHTML = cb._cms0h; delete cb._cms0h; }
     var w = document.querySelectorAll("a.wa"); for(i = 0; i < w.length; i++) if(has.call(w[i], "_cms0")){ w[i].setAttribute("href", w[i]._cms0); delete w[i]._cms0; }
     var meta = document.querySelector(".head .meta"); if(meta && has.call(meta, "_cms0")){ meta.textContent = meta._cms0; delete meta._cms0; }
   }
-  function applyC4(data){ applyLegal(data); applyFoot(data); applyContact(data); renderNotice(); }
+  /* روابط إضافية بالهيدر (حد 2، بعد الخمسة الثابتة): نفس إخفاء الجوال لأنها داخل nav.ld-links */
+  function applyHead(data){
+    var nav = document.querySelector("nav.ld-links"); if(!nav) return;
+    var old = nav.querySelectorAll("[data-cms-geng]"), i;
+    for(i = 0; i < old.length; i++) nav.removeChild(old[i]);
+    var h = lst(data, "links.header"), n = 0;
+    for(i = 0; h && i < h.length && n < 2; i++){
+      var it = h[i]; if(!isObj(it) || it.on === false) continue;
+      var lb = pick(it.label, 20), hr = safeHref(it.href); if(!lb || !hr) continue;
+      var a = mkA(hr, lb, isExt(hr)); a.setAttribute("data-cms-geng", "1"); nav.appendChild(a); n++;
+    }
+    var hd = document.getElementById("ldNav"); if(hd && n) hd.classList.add("cfg-x");
+    if(n){
+      fitHead();
+      /* يعاد الحساب لما يتغير عرض الهيدر أو الروابط (حجم النافذة، ظهور الصفحة، تحميل الخط) */
+      try{ if(!headRO && typeof ResizeObserver === "function"){ headRO = new ResizeObserver(function(){ try{ fitHead(); }catch(e){} }); headRO.observe(nav); if(hd) headRO.observe(hd); } }catch(e){}
+    }
+  }
+  /* الروابط الإضافية تظهر فقط لو كل روابط الهيدر (الأساسية والإضافية) طالعة كاملة بدون «…»؛ لو ضاق المكان نخفي الإضافي الأخير ثم الأول.
+     (الأساسية ما تنقص بسبب رابط إضافي أبدًا. تحت 1100px الإضافية مخفية من index.css أصلًا.) */
+  var headRO = null;
+  function navCut(nav){
+    var a = nav.querySelectorAll("a"), i;
+    for(i = 0; i < a.length; i++) if(a[i].offsetWidth > 0 && a[i].scrollWidth > a[i].clientWidth) return true;   /* بدون تسامح: نقص بكسل واحد يكفي يطلّع «…» */
+    return false;
+  }
+  function fitHead(){
+    var nav = document.querySelector("nav.ld-links"); if(!nav) return;
+    var ex = nav.querySelectorAll("[data-cms-geng]"), i;
+    if(!ex.length) return;
+    for(i = 0; i < ex.length; i++) ex[i].style.display = "";
+    for(i = ex.length - 1; i >= 0 && navCut(nav); i--) ex[i].style.display = "none";
+  }
+  function applyC4(data){ applyLegal(data); applyFoot(data); applyContact(data); try{ applyHead(data); }catch(e){} renderNotice(); }
 
   /* ---------- علامة «ما فيه نشر» (تخلي صفحة الخصوصية ما تسأل كل مرة) + بدء الصفحات ---------- */
   function markNone(){ if(!PV) try{ localStorage.setItem(ZKEY, String(Date.now())); }catch(e){} }
@@ -439,5 +548,5 @@
   /* (C4) مخفية عن الإحصاء (Object.keys) عشان واجهة C1 تبقى نفسها: صفحة الشروط تناديها بعد ما تبني صندوق التواصل */
   /* (M1) علم المعاينة: index.js يسأله ليعرض الصفحة الرئيسية (landing) داخل إطار لوحة الأدمن بس */
   try{ Object.defineProperty(window.SahraCfg, "pv", { get: function(){ return !!PV; }, enumerable: false }); }catch(e){}
-  try{ Object.defineProperty(window.SahraCfg, "again", { value: function(){ try{ if(LAST) applyContact(LAST); }catch(e){} }, enumerable: false }); }catch(e){}
+  try{ Object.defineProperty(window.SahraCfg, "again", { value: function(){ try{ if(LAST){ applyTexts(LAST); applyContact(LAST); } }catch(e){} }, enumerable: false }); }catch(e){}
 })();

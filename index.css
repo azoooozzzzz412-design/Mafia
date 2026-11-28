@@ -1840,3 +1840,28 @@ body.on-landing .topbar, body.on-landing main{ display:none; }
 .cfg-notice .nt-x:hover{ background:rgba(255,255,255,.1); color:#fff; }
 .cfg-notice .nt-x:focus-visible, .cfg-notice .nt-a:focus-visible{ outline:2px solid var(--nt-ac); outline-offset:2px; }
 @media (max-width:640px){ .cfg-notice{ padding:8px 40px; font-size:.84rem; } }
+
+/* (C4b) قسم «من نحن» — مخفي افتراضيًا (hidden)، يظهر فقط لو المالك نشر نصًا. إضافي بالكامل؛ نفس إيقاع أقسام الصفحة (ld-section + ld-head). */
+.ld-section[hidden]{ display:none; }
+.ld-about{ max-width:760px; margin:0 auto; padding:30px 34px; border:1px solid var(--line); border-radius:24px; background:rgba(255,255,255,.03);
+  color:var(--tx-2); font-size:1.02rem; line-height:1.95; text-align:start; overflow-wrap:anywhere; }
+.ld-about p{ margin:0 0 14px; }
+.ld-about > :last-child{ margin-bottom:0; }
+.ld-about b{ color:var(--tx); font-weight:700; }
+.ld-about a{ color:var(--v-hi); font-weight:600; text-decoration:underline; text-underline-offset:3px; }
+.ld-about a:hover{ color:#fff; }
+.ld-about a:focus-visible{ outline:2px solid var(--v-hi); outline-offset:2px; border-radius:4px; }
+.ld-about ul{ margin:0 0 14px; padding:0; padding-inline-start:1.4em; list-style:disc; }
+.ld-about li{ margin:0 0 6px; padding-inline-start:4px; }
+.ld-about li::marker{ color:var(--v-hi); }
+@media (max-width:640px){ .ld-about{ padding:22px 20px; font-size:.97rem; border-radius:20px; } }
+#ldAbout .ld-h2{ overflow-wrap:anywhere; }   /* عنوان طويل بدون مسافات ينكسر بدل ما ينقص من طرفيه بالجوال */
+
+/* (C4b) هيدر الصفحة الرئيسية بعد تعديل المالك لتسمياته أو إضافة روابط: يبقى بسطر واحد بدون كسر ولا تمدد. الصفحة بدون تعديل (بدون .cfg-x) ما يتغير فيها شي. */
+/* فقط لما روابط الهيدر ظاهرة (فوق 860px). على الجوال الروابط مخفية والهيدر لازم يبقى يتقلّص مثل الأصل (flex:none هناك يطلّع الصفحة أعرض من الشاشة). */
+@media (min-width:861px){
+  #ldNav.cfg-x .ld-brand, #ldNav.cfg-x .ld-nav-cta{ flex:none; }
+  #ldNav.cfg-x .ld-links{ flex:0 1 auto; min-width:0; gap:2px; }
+  #ldNav.cfg-x .ld-links a{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; padding:8px 9px; }
+}
+@media (max-width:1099px){ #ldNav.cfg-x .ld-links a[data-cms-geng]{ display:none; } }

@@ -5,12 +5,15 @@
   var C = null, TOK = 0, G = null, DEF = null, REG = [], REGK = Object.create(null), ov = null, busy = false, saveT = null, prevT = null;
   var S = null;   /* حالة المحرر */
   var MISS_TXT = "⚠️ شغّل ملف SQL رقم 20 أول (المحتوى والموقع) — وبعدها ترجع تفتح هالقسم.";
-  var SEC = { hero:"الواجهة الرئيسية", stats:"الأرقام", features:"المميزات", games:"الألعاب", how:"كيف تشتغل", prices:"الأسعار", faq:"الأسئلة الشائعة", final:"الدعوة الختامية", notice:"الإعلانات", contact:"التواصل", links:"روابط الفوتر", legal:"النصوص القانونية" };
+  var SEC = { hero:"الواجهة الرئيسية", stats:"الأرقام", features:"المميزات", games:"الألعاب", how:"كيف تشتغل", prices:"الأسعار", faq:"الأسئلة الشائعة", final:"الدعوة الختامية", notice:"الإعلانات", contact:"التواصل", links:"الروابط (الهيدر والفوتر)", legal:"النصوص القانونية", nav:"روابط الهيدر الأساسية", about:"من نحن" };
   var KL = { "hero.chip":"الشارة العلوية", "hero.h1":"العنوان الرئيسي", "hero.h1_grad":"تكملة العنوان (ملوّنة)", "hero.cta_primary":"زر البداية", "hero.cta_secondary":"الزر الثاني", "hero.trust1":"ميزة 1", "hero.trust2":"ميزة 2", "hero.trust3":"ميزة 3",
     "stats.1":"رقم 1 (وصفه)", "stats.2":"رقم 2 (وصفه)", "stats.3":"رقم 3 (وصفه)", "stats.4":"رقم 4 (وصفه)", "features.eyebrow":"العنوان الصغير", "features.h2":"العنوان", "features.lead":"الوصف", "games.eyebrow":"العنوان الصغير", "games.lead":"الوصف",
     "how.eyebrow":"العنوان الصغير", "how.h2":"العنوان", "how.step1.t":"الخطوة 1 — العنوان", "how.step1.p":"الخطوة 1 — الوصف", "how.step2.t":"الخطوة 2 — العنوان", "how.step2.p":"الخطوة 2 — الوصف", "how.step3.t":"الخطوة 3 — العنوان", "how.step3.p":"الخطوة 3 — الوصف",
     "prices.eyebrow":"العنوان الصغير", "prices.h2":"العنوان", "prices.lead":"الوصف", "faq.eyebrow":"العنوان الصغير", "faq.h2":"العنوان", "faq":"قائمة الأسئلة", "final.h2":"العنوان", "final.p":"الوصف", "final.cta":"نص الزر",
-    "notice.items":"الإعلانات (شريط أعلى الرئيسية)", "contact.whatsapp":"رقم الواتساب", "contact.email":"إيميل التواصل", "contact.social":"حسابات التواصل الاجتماعي", "links.footer":"روابط الفوتر الإضافية", "legal.terms.sections":"أقسام الشروط وسياسة الاسترجاع", "legal.privacy.sections":"أقسام سياسة الخصوصية" };
+    "notice.items":"الإعلانات (شريط أعلى الرئيسية)", "contact.whatsapp":"رقم الواتساب", "contact.email":"إيميل التواصل", "contact.social":"حسابات التواصل الاجتماعي", "links.footer":"روابط الفوتر الإضافية", "legal.terms.sections":"أقسام الشروط وسياسة الاسترجاع", "legal.privacy.sections":"أقسام سياسة الخصوصية",
+    "links.header":"روابط إضافية بالهيدر", "nav.games":"رابط الهيدر: الألعاب", "nav.features":"رابط الهيدر: المميزات", "nav.how":"رابط الهيدر: كيف تشتغل", "nav.prices":"رابط الهيدر: الأسعار", "nav.faq":"رابط الهيدر: الأسئلة",
+    "games.trivia.desc":"وصف بطاقة: سين جيم", "games.emoji.desc":"وصف بطاقة: تحدي الصور", "games.letters.desc":"وصف بطاقة: الحروف", "games.flags.desc":"وصف بطاقة: حزر العلم", "games.heads.desc":"وصف بطاقة: حطها على راسك",
+    "games.charades.desc":"وصف بطاقة: التمثيل الصامت", "games.million.desc":"وصف بطاقة: طريق المليون", "games.mafia.desc":"وصف بطاقة: المافيا", "games.rope.desc":"وصف بطاقة: مربوطين", "about.title":"عنوان قسم «من نحن»", "about.body":"نص قسم «من نحن»" };
   var ERR = { unknown_group:"قسم غير معروف", unknown_key:"مفتاح غير معروف", bad_type:"نوع القيمة غير صالح", bad_shape:"شكل القائمة غير صالح", empty:"النص فاضي", too_long:"أطول من الحد", forbidden_char:"فيه رموز ممنوعة أو مخفية", bad_url:"رابط غير صالح", host_not_allowed:"موقع الرابط غير مسموح",
     bad_rich:"تنسيق غير مسموح", too_many_items:"عدد العناصر أكثر من المسموح", required:"حقل مطلوب", too_large:"الحجم أكبر من المسموح", bad_schema:"بنية المستند غير صالحة", stale_value:"قيمة قديمة", base_changed:"المسودة مبنية على إصدار أقدم — حدّثها", bad_registry:"مشكلة بسجل المفاتيح",
     bad_enum:"قيمة غير مسموحة", bad_id:"معرّف غير صالح", duplicate:"مكرر", bad_date:"وقت غير صالح", bad_range:"البداية لازم تكون قبل النهاية", host_mismatch:"الرابط ما يطابق نوع الحساب", bad_email:"إيميل غير صالح", bad_phone:"رقم واتساب غير صالح (أرقام دولية بدون + أو 00، مثل 966500000000)", expired:"وقت النهاية مضى — الإعلان ما بيظهر", rate_limited:"كثرة نشر: الحد 120 إصدار بالساعة", checksum_mismatch:"الإصدار الحالي تغيّر خارج اللوحة (بصمة غير مطابقة): استخدم إيقاف الطوارئ أو تواصل مع المطوّر" };
@@ -59,8 +62,11 @@
     for(k in (pub.text || {})) if(tv(pub.text[k])) text[k] = tv(pub.text[k]);
     for(k in pt){ if(pt[k] === null) delete text[k]; else if(tv(pt[k])) text[k] = tv(pt[k]); }
     var fq = (pub.list && pub.list.faq) || null; if("faq" in pl) fq = pl.faq;
+    var pr = (G.draft && G.draft.patch && G.draft.patch.rich) || {}, rich = {};
+    for(k in (pub.rich || {})) if(tv(pub.rich[k])) rich[k] = tv(pub.rich[k]);
+    for(k in pr){ if(pr[k] === null) delete rich[k]; else if(tv(pr[k])) rich[k] = tv(pr[k]); }
     var old = S;
-    S = { rev:G.draft.rev, base:G.version, changes:G.draft.changes | 0, text:text, faq:fq ? faqFrom(fq) : null, dirty:{ text:{}, faq:false, c4:{} }, cerr:{}, serr:[], saving:false, again:false, conflict:false, V:G.draft.validated ? { rev:G.draft.rev, ok:true, res:null } : null, vres:null,
+    S = { rich:rich, rev:G.draft.rev, base:G.version, changes:G.draft.changes | 0, text:text, faq:fq ? faqFrom(fq) : null, dirty:{ text:{}, faq:false, c4:{}, rich:{} }, cerr:{}, serr:[], saving:false, again:false, conflict:false, V:G.draft.validated ? { rev:G.draft.rev, ok:true, res:null } : null, vres:null,
       view:(old && old.view) || "edit", prev:old ? old.prev : false, dev:(old && old.dev) || "desktop", saveFail:"", vers:null, diff:null, sel:{},
       pvPage:(old && old.pvPage) || "index", pvNow:(old && old.pvNow) || "", focus:(old && old.focus) || null, c4:{}, c4err:{} };
     c4Init(pub, pl, (G.draft && G.draft.patch && G.draft.patch.url) || {}, (G.draft && G.draft.patch && G.draft.patch.url) || {});
@@ -73,7 +79,39 @@
     return JSON.stringify(a) === JSON.stringify(b);
   }
   function maxOf(k){ return REGK[k] && REGK[k].max_len || 400; }
-  function dirtyAny(){ return !!Object.keys(S.dirty.text).length || S.dirty.faq || !!Object.keys(S.dirty.c4).length; }
+  function dirtyAny(){ return !!Object.keys(S.dirty.text).length || S.dirty.faq || !!Object.keys(S.dirty.c4).length || !!Object.keys(S.dirty.rich).length; }
+  /* ---------- (C4b) نص منسّق مستقل (about.body): عربي + إنجليزي، نفس قواعد النصوص القانونية ---------- */
+  var INVIS = /[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\u2800\u3164\ufeff\uffa0]/, CTRL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
+  function richNorm(s){ return String(s).replace(/\r\n?/g, "\n").split("\n").map(function(x){ return x.trim(); }).join("\n").replace(/\n{3,}/g, "\n\n").replace(/^\n+|\n+$/g, ""); }
+  function cpLen(s){ return Array.from(richNorm(s)).length; }
+  function pubRich(k){ return tv(pubData().rich && pubData().rich[k]); }
+  function richDiff(k){ var c = S.rich[k] || null; return !sameTv(c ? { ar:c.ar, en:c.en } : null, pubRich(k)); }
+  function richMax(k){ return REGK[k] && REGK[k].max_len || 1200; }
+  function richErr(s, max){
+    var t = richNorm(s);
+    if(!t) return "النص فاضي";
+    if(/[<>]/.test(t) || INVIS.test(t) || CTRL.test(t)) return "فيه رموز ممنوعة أو مخفية (< أو > أو رموز غير مرئية)";
+    if(Array.from(t).length > max) return "أطول من الحد (" + max + " حرف)";
+    if(t.split("\n").some(function(ln){ return ln === "-" || /^- -/.test(ln); })) return "نقطة فاضية أو نقطة داخل نقطة";
+    var re = /\[([^\[\]\n]*)\]\(([^\s()]*)\)/g, m, msg = "";
+    while(!msg && (m = re.exec(t))){
+      var u = m[2], lab = m[1];
+      if(/[*\[\]]/.test(lab) || INVIS.test(lab) || !lab.trim()) msg = "نص الرابط غير صالح";
+      else if(!/^https:\/\//.test(u)) msg = "الرابط لازم يبدأ بـ https:// (المسارات الداخلية و#مراسي ما تنفع داخل النص)";
+      else if(!hostOf(u) || /@/.test(/^https:\/\/([^\/?#]*)/.exec(u)[1]) || /:/.test(/^https:\/\/([^\/?#]*)/.exec(u)[1])) msg = "رابط https غير صالح (ممنوع @ أو رقم منفذ)";
+      else if(G && Array.isArray(G.hosts) && G.hosts.length && !hostIn(hostOf(u), G.hosts)) msg = "موقع الرابط غير مسموح (" + hostOf(u) + ")";
+    }
+    if(msg) return msg;
+    if(/[*\[\]]/.test(t.replace(/\*\*[^*\n]+\*\*/g, "").replace(/\[[^\[\]*\n]+\]\(https:\/\/[^\s()<>"']+\)/g, ""))) return "رموز * أو [ ] زيادة — المسموح بس **عريض** و[نص](https://…)";
+    return "";
+  }
+  function checkRich(k){
+    var v = S.rich[k], m = richMax(k); delete S.cerr[k]; if(!v) return;
+    var ar = v.ar.trim(), en = v.en.trim();
+    if(!ar && en){ S.cerr[k] = "اكتب النص العربي أول (الإنجليزي اختياري)"; return; }
+    var e = ar ? richErr(v.ar, m) : ""; if(e){ S.cerr[k] = "عربي: " + e; return; }
+    e = en ? richErr(v.en, m) : ""; if(e) S.cerr[k] = "English: " + e;
+  }
 
   /* ---------- أخطاء محلية ---------- */
   function checkText(k){
@@ -98,6 +136,10 @@
       checkText(k); if(S.cerr[k]) return;
       var v = S.text[k]; (patch.text = patch.text || {})[k] = v && v.ar.trim() ? outTv(v) : null; n++;
     });
+    Object.keys(S.dirty.rich).forEach(function(k){
+      checkRich(k); if(S.cerr[k]) return;
+      var v = S.rich[k]; (patch.rich = patch.rich || {})[k] = v && v.ar.trim() ? outTv(v) : null; n++;
+    });
     if(S.dirty.faq){
       checkFaq();
       if(!S.cerr.faq){ (patch.list = patch.list || {}).faq = S.faq && S.faq.length ? S.faq.map(function(it){ return { q:outTv(it.q), a:outTv(it.a), on:!!it.on }; }) : null; n++; }
@@ -118,10 +160,10 @@
     if(!S || S.conflict) return Promise.resolve();
     if(S.saving){ S.again = true; return S.p || Promise.resolve(); }
     var patch = buildPatch(); if(!patch){ statusRender(); return Promise.resolve(); }
-    var sent = { text:Object.keys(S.dirty.text).filter(function(k){ return !S.cerr[k]; }), faq:!!(patch.list && HAS.call(patch.list, "faq")), c4:Object.keys(S.dirty.c4).filter(function(k){ return !S.cerr[k]; }) };
-    sent.text.forEach(function(k){ delete S.dirty.text[k]; }); if(sent.faq) S.dirty.faq = false; sent.c4.forEach(function(k){ delete S.dirty.c4[k]; });
+    var sent = { text:Object.keys(S.dirty.text).filter(function(k){ return !S.cerr[k]; }), faq:!!(patch.list && HAS.call(patch.list, "faq")), c4:Object.keys(S.dirty.c4).filter(function(k){ return !S.cerr[k]; }), rich:Object.keys(S.dirty.rich).filter(function(k){ return !S.cerr[k]; }) };
+    sent.text.forEach(function(k){ delete S.dirty.text[k]; }); if(sent.faq) S.dirty.faq = false; sent.c4.forEach(function(k){ delete S.dirty.c4[k]; }); sent.rich.forEach(function(k){ delete S.dirty.rich[k]; });
     S.saving = true; S.saveFail = ""; statusRender(); var my = TOK;
-    function undo(){ sent.text.forEach(function(k){ S.dirty.text[k] = 1; }); if(sent.faq) S.dirty.faq = true; sent.c4.forEach(function(k){ S.dirty.c4[k] = 1; }); }
+    function undo(){ sent.text.forEach(function(k){ S.dirty.text[k] = 1; }); if(sent.faq) S.dirty.faq = true; sent.c4.forEach(function(k){ S.dirty.c4[k] = 1; }); sent.rich.forEach(function(k){ S.dirty.rich[k] = 1; }); }
     S.p = C.SB.rpc("admin_cfg_save", { p_patch:patch, p_rev:S.rev, p_base:S.base }).then(function(r){
       if(my !== TOK) return; S.saving = false;
       if(r.error){
@@ -202,6 +244,17 @@
       + '<div class="cms-pair">' + fieldHtml(k, v.ar, m, "ar", area, 'data-cmsf="' + esc(k) + '" data-l="ar"') + fieldHtml(k, v.en, m, "en", area, 'data-cmsf="' + esc(k) + '" data-l="en"') + '</div>'
       + '<div class="cms-kerr" data-cmskerr="' + esc(k) + '">' + (S.cerr[k] ? esc(S.cerr[k]) : "") + '</div></div>';
   }
+  function richHtml(r){
+    var k = r.key, v = S.rich[k] || { ar:"", en:"" }, p = pubRich(k), m = r.max_len || 1200, diff = richDiff(k), has = !!S.rich[k];
+    function f(lang){ return fieldHtml("", v[lang], m, lang, true, 'data-richf="' + esc(k) + '" data-l="' + lang + '"').replace('rows="2"', 'rows="8"').replace(/<small class="cms-cnt[^>]*>[^<]*<\/small>/, counter(cpLen(v[lang]), m)); }
+    return '<div class="cms-key cms-richbox" data-cmskey="' + esc(k) + '"><div class="cms-kh"><b>' + esc(lbl(k)) + '</b><code>' + esc(k) + '</code><span class="cms-badge-slot">' + (diff ? pill("معدّل عن المنشور", "wait") : "") + '</span>'
+      + '<button class="btn-ghost sm cms-rv" type="button" data-richrev="' + esc(k) + '"' + (has ? "" : " hidden") + '>رجوع للأصل</button></div>'
+      + '<div class="cms-def"><span>النص الحالي بالموقع</span><q>' + esc(DEF && DEF.ok ? "لا يوجد — القسم مخفي بالموقع لين تنشر نصًا" : "غير متاح") + '</q></div>'
+      + (p && p.ar ? '<div class="cms-def cms-pubv"><span>المنشور الآن</span><q>' + esc(cut(p.ar, 160)) + (p.en ? ' · ' + esc(cut(p.en, 160)) : "") + '</q></div>' : "")
+      + '<div class="pk-note">القسم يظهر بالصفحة الرئيسية (بعد الأسئلة الشائعة) فقط لما يكون فيه نص منشور؛ فاضي = القسم مخفي. ' + BUL + ' الروابط: https ومن المواقع المسموحة فقط (المسارات الداخلية ما تنفع داخل النص).</div>'
+      + '<div class="cms-pair">' + f("ar") + f("en") + '</div>'
+      + '<div class="cms-kerr" data-cmskerr="' + esc(k) + '">' + (S.cerr[k] ? esc(S.cerr[k]) : "") + '</div></div>';
+  }
   function faqRowHtml(it, i, n){
     function f(part, lang, max, area){ return fieldHtml("", it[part][lang], max, lang, area, 'data-faqf="' + i + '.' + part + '.' + lang + '"'); }
     return '<div class="cms-fr' + (it.on ? "" : " off") + '" data-faqrow="' + i + '"><div class="cms-frh"><b>سؤال ' + (i + 1) + '</b>'
@@ -225,7 +278,7 @@
     var secs = {}, order = [];
     REG.slice().sort(function(a, b){ return (a.sort | 0) - (b.sort | 0); }).forEach(function(r){ if(!secs[r.section]){ secs[r.section] = []; order.push(r.section); } secs[r.section].push(r); });
     return order.map(function(s){
-      return '<section class="cms-sec card" data-cmssec="' + esc(s) + '"><h4>' + esc(own(SEC, s, s)) + '</h4>' + secs[s].map(function(r){ return r.kind === "list" ? (r.key === "faq" ? faqHtml() : HAS.call(C4L, r.key) ? c4Html(r) : "") : HAS.call(C4U, r.key) ? c4UrlHtml(r) : keyHtml(r); }).join("") + '</section>';
+      return '<section class="cms-sec card" data-cmssec="' + esc(s) + '"><h4>' + esc(own(SEC, s, s)) + '</h4>' + secs[s].map(function(r){ return r.kind === "list" ? (r.key === "faq" ? faqHtml() : HAS.call(C4L, r.key) ? c4Html(r) : "") : HAS.call(C4U, r.key) ? c4UrlHtml(r) : r.kind === "rich" ? richHtml(r) : keyHtml(r); }).join("") + '</section>';
     }).join("");
   }
   function render(){
@@ -271,14 +324,15 @@
   /* ---------- معاينة ---------- */
   function previewData(){
     var pub = pubData(), out = { schema:1 }, g;
-    for(g in pub) if(g !== "text" && g !== "list" && g !== "schema") out[g] = pub[g];
+    for(g in pub) if(g !== "text" && g !== "list" && g !== "schema" && g !== "rich") out[g] = pub[g];
+    out.rich = {}; Object.keys(S.rich).forEach(function(k){ var v = S.rich[k]; if(v && v.ar.trim() && !richErr(v.ar, richMax(k)) && !(v.en.trim() && richErr(v.en, richMax(k)))) out.rich[k] = outTv(v); }); if(!Object.keys(out.rich).length) delete out.rich;
 out.text = {}; Object.keys(S.text).forEach(function(k){ var v = S.text[k]; if(v && v.ar.trim() && !/[<>]/.test(v.ar + v.en)) out.text[k] = outTv(v); });
     if(S.faq && S.faq.length){ var items = S.faq.filter(function(it){ return it.q.ar.trim() && it.a.ar.trim(); }).map(function(it){ return { q:outTv(it.q), a:outTv(it.a), on:!!it.on }; }); if(items.length) out.list = { faq:items }; }
     out.url = {};
     Object.keys(C4U).forEach(function(k){ var v = String(S.c4[k] || "").trim(); if(v && !checkC4(k).length) out.url[k] = v; });
     Object.keys(C4L).forEach(function(k){
       if(!S.c4[k]) return;
-      var good = S.c4[k].filter(function(it){ var t = it.keep ? true : k === "notice.items" ? it.text.ar.trim() : k === "links.footer" ? it.label.ar.trim() && it.href.trim() : k === "contact.social" ? it.url.trim() : it.h.ar.trim() && it.body.ar.trim(); return !!t && !/[<>]/.test(JSON.stringify(it)); });
+      var good = S.c4[k].filter(function(it){ var t = it.keep ? true : k === "notice.items" ? it.text.ar.trim() : (k === "links.footer" || k === "links.header") ? it.label.ar.trim() && it.href.trim() : k === "contact.social" ? it.url.trim() : it.h.ar.trim() && it.body.ar.trim(); return !!t && !/[<>]/.test(JSON.stringify(it)); });
       if(good.length){ out.list = out.list || {}; out.list[k] = good.map(function(it){ return oItem(k, it); }); }
     });
     if(!Object.keys(out.url).length) delete out.url;
@@ -445,8 +499,17 @@ out.text = {}; Object.keys(S.text).forEach(function(k){ var v = S.text[k]; if(v 
     var t = e.target; if(!S || !t || !t.getAttribute) return;
     if(t.id === "cmsPvNow"){ S.pvNow = t.value; prevSched(); return; }
     if(t.hasAttribute("data-c4f") && c4Input(t)) return;
-    var k = t.getAttribute("data-cmsf"), fq = t.getAttribute("data-faqf");
-    if(k){
+    var k = t.getAttribute("data-cmsf"), fq = t.getAttribute("data-faqf"), rk = t.getAttribute("data-richf");
+    if(rk){
+      var rl = t.getAttribute("data-l"), rv = S.rich[rk] || { ar:"", en:"" }; rv[rl] = t.value; S.rich[rk] = rv;
+      if(!rv.ar && !rv.en) delete S.rich[rk];
+      S.dirty.rich[rk] = 1; checkRich(rk);
+      var rb = t.closest(".cms-key"), rc = t.parentNode.querySelector(".cms-cnt"), rm = richMax(rk);
+      if(rc){ var ln = cpLen(t.value); rc.textContent = ln + " / " + rm; rc.classList.toggle("bad", ln > rm); }
+      rb.querySelector(".cms-kerr").textContent = S.cerr[rk] || "";
+      rb.querySelector(".cms-badge-slot").innerHTML = richDiff(rk) ? pill("معدّل عن المنشور", "wait") : "";
+      rb.querySelector(".cms-rv").hidden = !S.rich[rk]; sched(); prevSched();
+    } else if(k){
       var l = t.getAttribute("data-l"), v = S.text[k] || { ar:"", en:"" }; v[l] = t.value; S.text[k] = v;
       if(!v.ar && !v.en) delete S.text[k];
       S.dirty.text[k] = 1; checkText(k);
@@ -478,6 +541,7 @@ out.text = {}; Object.keys(S.text).forEach(function(k){ var v = S.text[k]; if(v 
     if(t.hasAttribute("data-c4a")){ if(t.getAttribute("data-c4a") === "pvfocus0"){ S.focus = null; renderPrev(); return; }
       if(t.getAttribute("data-c4a") === "pvnow0"){ S.pvNow = ""; var pn = $("cmsPvNow"); if(pn) pn.value = ""; prevSched(); return; } if(c4Click(t)) return; }
     if((a = t.getAttribute("data-cmspg"))){ S.pvPage = a; renderPrev(); return; }
+    if((a = t.getAttribute("data-richrev"))){ delete S.rich[a]; var rbx = t.closest(".cms-key"); Array.prototype.forEach.call(rbx.querySelectorAll("[data-richf]"), function(f){ f.value = ""; var c = f.parentNode.querySelector(".cms-cnt"); if(c){ c.textContent = "0 / " + richMax(a); c.classList.remove("bad"); } }); rbx.querySelector(".cms-kerr").textContent = ""; delete S.cerr[a]; S.dirty.rich[a] = 1; rbx.querySelector(".cms-badge-slot").innerHTML = richDiff(a) ? pill("معدّل عن المنشور", "wait") : ""; t.hidden = true; sched(); prevSched(); return; }
     if((a = t.getAttribute("data-cmsrev"))){ delete S.text[a]; var box = t.closest(".cms-key"); Array.prototype.forEach.call(box.querySelectorAll("[data-cmsf]"), function(f){ f.value = ""; var c = f.parentNode.querySelector(".cms-cnt"); if(c){ c.textContent = "0 / " + maxOf(a); c.classList.remove("bad"); } }); box.querySelector(".cms-kerr").textContent = ""; delete S.cerr[a]; S.dirty.text[a] = 1; box.querySelector(".cms-badge-slot").innerHTML = textDiff(a) ? pill("معدّل عن المنشور", "wait") : ""; t.hidden = true; sched(); prevSched(); return; }
     if((a = t.getAttribute("data-faq"))){
       if(a === "add"){ if(!S.faq) S.faq = []; if(S.faq.length >= 20) return; S.faq.push({ q:{ ar:"", en:"" }, a:{ ar:"", en:"" }, on:true }); faqEdit(); var rows = C.box.querySelectorAll("[data-faqrow]"); if(rows.length) rows[rows.length - 1].scrollIntoView({ block:"nearest" }); }
@@ -509,7 +573,7 @@ out.text = {}; Object.keys(S.text).forEach(function(k){ var v = S.text[k]; if(v 
 
   /* ================= (C4) الإعلانات + التواصل + روابط الفوتر + النصوص القانونية ================= */
   var HAS = Object.prototype.hasOwnProperty;
-  var C4L = { "notice.items":1, "links.footer":1, "contact.social":1, "legal.terms.sections":1, "legal.privacy.sections":1 }, C4U = { "contact.whatsapp":1, "contact.email":1 };
+  var C4L = { "notice.items":1, "links.footer":1, "links.header":1, "contact.social":1, "legal.terms.sections":1, "legal.privacy.sections":1 }, C4U = { "contact.whatsapp":1, "contact.email":1 };
   var NKIND = [["banner", "شريط عام"], ["maintenance", "صيانة"], ["welcome", "ترحيب"], ["new_game", "لعبة جديدة"], ["offer", "عرض"], ["season", "موسم / مناسبة"]];
   var NSTY = [["info", "معلومة — بنفسجي"], ["warn", "تنبيه — كهرماني"], ["promo", "ترويج — بنفسجي وردي"]];
   var SOCK = [["x", "X (تويتر)"], ["instagram", "إنستغرام"], ["tiktok", "تيك توك"], ["snapchat", "سناب شات"], ["youtube", "يوتيوب"]];
@@ -520,6 +584,7 @@ out.text = {}; Object.keys(S.text).forEach(function(k){ var v = S.text[k]; if(v 
   var HELP = {
     "notice.items":"شريط رفيع أعلى الصفحة الرئيسية فقط (وما يظهر داخل اللعبة). يظهر إعلان واحد بالوقت: أول إعلان مفعّل ضمن فترته. الوقت بتوقيت الرياض. الزائر يقدر يقفله (يرجع لو غيّرت النص).",
     "links.footer":"روابط تنضاف بعد «الشروط والخصوصية وحقوق الصور» (هذي الثلاثة ثابتة وما تتحذف). الرابط https أو مسار داخلي مثل /terms.html.",
+    "links.header":"روابط تنضاف بعد الروابط الخمسة الأساسية بهيدر الصفحة الرئيسية (حد أقصى رابطين). تظهر على الكمبيوتر فقط (الشاشات 1100px وأعرض)، وبس لو فيه مكان يطلّع كل روابط الهيدر كاملة: لو ضاق المكان ينخفي الرابط الثاني ثم الأول. العنوان 20 حرف كحد أقصى، والعناوين الطويلة تزحم الهيدر. الرابط https من المواقع المسموحة، أو مسار داخلي مثل /terms.html، أو #مرساة مثل #ldAbout.",
     "contact.social":"حساب واحد لكل شبكة، والرابط لازم يكون على نطاق الشبكة نفسها (https فقط).",
     "legal.terms.sections":"تنعرض أقسام الشروط حسب هذا الترتيب بدل النص الثابت. قسما «الدفع» و«التواصل» ديناميكيان (يتبنون من الإعدادات): تقدر تحرّكهم بس ما تحرر نصهم، ولازم يكونون موجودين ومفعّلين (النشر موقوف بدونهم). إذا ما غيّرت شي تبقى الصفحة بنصها الأصلي. عند النشر ينشال تاريخ «آخر تحديث» من أعلى الصفحة، وتتحول الروابط الداخلية وروابط المواقع غير المسموحة لنص عادي.",
     "legal.privacy.sections":"تنعرض أقسام الخصوصية حسب هذا الترتيب بدل النص الثابت. مقدمة الصفحة والملخص الإنجليزي ثابتين. إذا ما غيّرت شي تبقى الصفحة بنصها الأصلي. عند النشر ينشال تاريخ «آخر تحديث» من أعلى الصفحة، وتتحول الروابط الداخلية وروابط المواقع غير المسموحة لنص عادي." };
@@ -535,7 +600,7 @@ out.text = {}; Object.keys(S.text).forEach(function(k){ var v = S.text[k]; if(v 
   function nItem(k, it){
     it = isObj(it) ? it : {}; var o = { on:it.on !== false };
     if(k === "notice.items"){ o.id = String(it.id || ""); o.kind = it.kind || "banner"; o.style = it.style || "info"; o.text = tv(it.text) || blankTv(); o.link = String(it.link || ""); o.link_label = tv(it.link_label) || blankTv(); o.from = String(it.from || ""); o.to = String(it.to || ""); o.dismissible = it.dismissible !== false; }
-    else if(k === "links.footer"){ o.label = tv(it.label) || blankTv(); o.href = String(it.href || ""); }
+    else if(k === "links.footer" || k === "links.header"){ o.label = tv(it.label) || blankTv(); o.href = String(it.href || ""); }
     else if(k === "contact.social"){ o.kind = it.kind || "x"; o.url = String(it.url || ""); }
     else if(it.keep) o.keep = it.keep;
     else { o.h = tv(it.h) || blankTv(); o.body = tv(it.body) || blankTv(); }
@@ -544,7 +609,7 @@ out.text = {}; Object.keys(S.text).forEach(function(k){ var v = S.text[k]; if(v 
   function oItem(k, it){
     var o = {};
     if(k === "notice.items"){ o.id = it.id; o.kind = it.kind; o.style = it.style; o.text = outTv(it.text); var lk = it.link.trim(); if(lk){ o.link = lk; if(it.link_label.ar.trim()) o.link_label = outTv(it.link_label); } if(it.from) o.from = it.from; if(it.to) o.to = it.to; o.dismissible = !!it.dismissible; }
-    else if(k === "links.footer"){ o.label = outTv(it.label); o.href = it.href.trim(); }
+    else if(k === "links.footer" || k === "links.header"){ o.label = outTv(it.label); o.href = it.href.trim(); }
     else if(k === "contact.social"){ o.kind = it.kind; o.url = it.url.trim(); }
     else if(it.keep) o.keep = it.keep;
     else { o.h = outTv(it.h); o.body = outTv(it.body); }
@@ -553,7 +618,7 @@ out.text = {}; Object.keys(S.text).forEach(function(k){ var v = S.text[k]; if(v 
   function newItem(k){
     var o = { on:true };
     if(k === "notice.items") return { on:true, id:genId(k), kind:"banner", style:"info", text:blankTv(), link:"", link_label:blankTv(), from:"", to:"", dismissible:true };
-    if(k === "links.footer"){ o.label = blankTv(); o.href = ""; return o; }
+    if(k === "links.footer" || k === "links.header"){ o.label = blankTv(); o.href = ""; return o; }
     if(k === "contact.social"){ var used = {}; (S.c4[k] || []).forEach(function(x){ used[x.kind] = 1; }); o.kind = (SOCK.filter(function(s){ return !used[s[0]]; })[0] || SOCK[0])[0]; o.url = ""; return o; }
     o.h = blankTv(); o.body = blankTv(); return o;
   }
@@ -600,8 +665,8 @@ out.text = {}; Object.keys(S.text).forEach(function(k){ var v = S.text[k]; if(v 
         if(lk && !LNK.test(lk)) E.push({ path:i + ".link", msg:"رابط غير صالح (https أو مسار داخلي مثل /terms.html أو #قسم)" }); else if(lk && linkBad(lk)) E.push({ path:i + ".link", msg:linkBad(lk) });
         if(it.link_label.ar.trim() || it.link_label.en.trim()){ if(!lk) E.push({ path:i + ".link", msg:"نص الرابط بدون رابط" }); tvc(i, "link_label", it.link_label, 40, false); }
         if(it.from && it.to && dtVal(it.from) >= dtVal(it.to)) E.push({ path:i + ".from", msg:"البداية لازم تكون قبل النهاية" });
-      } else if(k === "links.footer"){
-        tvc(i, "label", it.label, 40, true); var h = it.href.trim();
+      } else if(k === "links.footer" || k === "links.header"){
+        tvc(i, "label", it.label, k === "links.header" ? 20 : 40, true); var h = it.href.trim();
         if(!h) E.push({ path:i + ".href", msg:"اكتب الرابط" }); else if(!LNK.test(h)) E.push({ path:i + ".href", msg:"رابط غير صالح (https أو مسار داخلي)" }); else if(linkBad(h)) E.push({ path:i + ".href", msg:linkBad(h) });
       } else if(k === "contact.social"){
         var u = it.url.trim(), hh = hostOf(u);
@@ -620,10 +685,17 @@ out.text = {}; Object.keys(S.text).forEach(function(k){ var v = S.text[k]; if(v 
   function paintErrs(){
     if(!S || !C || !C.box) return;
     Array.prototype.forEach.call(C.box.querySelectorAll("[data-c4e]"), function(e){ e.textContent = ""; });
+    Array.prototype.forEach.call(C.box.querySelectorAll("[data-cmskerr]"), function(e){ e.textContent = S.cerr[e.getAttribute("data-cmskerr")] || ""; });
     Array.prototype.forEach.call(C.box.querySelectorAll(".c4-bad"), function(e){ e.classList.remove("c4-bad"); e.removeAttribute("aria-invalid"); });
     var list = [], seen = {};
     Object.keys(S.c4err || {}).forEach(function(k){ S.c4err[k].forEach(function(e){ list.push({ key:k, path:e.path, msg:e.msg }); }); });
     (S.serr || []).concat((S.vres && S.vres.errors) || []).forEach(function(e){ if(e && e.key && isC4(e.key)) list.push({ key:e.key, path:e.path || "", msg:srvMsg(e) }); });
+    (S.serr || []).concat((S.vres && S.vres.errors) || []).forEach(function(e){
+      if(!e || !e.key || isC4(e.key) || e.key === "faq" || !REGK[e.key] || (e.group !== "text" && e.group !== "rich")) return;
+      var el = C.box.querySelector('[data-cmskerr="' + cssq(e.key) + '"]'), msg = srvMsg(e); if(!el) return;
+      if(el.textContent.indexOf(msg) === -1) el.textContent += (el.textContent ? " · " : "") + msg;
+      var bx = el.closest(".cms-key"); if(bx) Array.prototype.forEach.call(bx.querySelectorAll("input,textarea"), function(x){ if(!e.lang || x.getAttribute("data-l") === e.lang){ x.classList.add("c4-bad"); x.setAttribute("aria-invalid", "true"); } });
+    });
     list.forEach(function(e){
       var sg = e.key + "|" + e.path + "|" + e.msg; if(seen[sg]) return; seen[sg] = 1;
       var m = /^(\d+)\.(.+)$/.exec(e.path || ""), f = m ? m[2] : "_", i = m ? m[1] : "_", q = e.key + ":";
@@ -669,8 +741,8 @@ out.text = {}; Object.keys(S.text).forEach(function(k){ var v = S.text[k]; if(v 
         + fld(k, i, "to", "ينتهي (بتوقيت الرياض — اختياري)", '<div class="c4-dt"><input class="input" type="datetime-local" step="60" data-c4f="' + k + ':' + i + ':to" value="' + esc(dtVal(it.to)) + '"><button class="btn-ghost sm" type="button" data-c4a="clrdt" data-c4k="' + k + '" data-c4n="' + i + '" data-c4fl="to">مسح</button></div>') + '</div>'
         + '<p class="hint c4-sch-hint">الإعلان المجدول لوقت لاحق يقدر أي أحد يقرأ نصه قبل موعده. لا تكتب نص سري، وخلّه مطفي (غير مفعّل) إلى وقت الإطلاق.</p>'
         + '<div class="cms-kerr" data-c4e="' + k + ':' + i + ':_"></div></div>';
-    } else if(k === "links.footer"){
-      h = open + rowHead(k, i, n, "رابط " + (i + 1), it) + pairF(k, i, "label", "العنوان", it.label, 40, false) + oneF(k, i, "href", "الرابط: https أو /مسار", it.href, 500, "https://…", true) + '<div class="cms-kerr" data-c4e="' + k + ':' + i + ':_"></div></div>';
+    } else if(k === "links.footer" || k === "links.header"){
+      h = open + rowHead(k, i, n, "رابط " + (i + 1), it) + pairF(k, i, "label", "العنوان" + (k === "links.header" ? " (20 حرف كحد أقصى)" : ""), it.label, k === "links.header" ? 20 : 40, false) + oneF(k, i, "href", k === "links.header" ? "الرابط: https أو /مسار أو #مرساة" : "الرابط: https أو /مسار", it.href, 500, "https://…", true) + '<div class="cms-kerr" data-c4e="' + k + ':' + i + ':_"></div></div>';
     } else if(k === "contact.social"){
       h = open + rowHead(k, i, n, "حساب " + (i + 1), it) + '<div class="c4-grid">' + selF(k, i, "kind", "الشبكة", SOCK, it.kind) + oneF(k, i, "url", "رابط الحساب (https)", it.url, 300, "https://…", true) + '</div><div class="cms-kerr" data-c4e="' + k + ':' + i + ':_"></div></div>';
     } else if(it.keep){
