@@ -211,6 +211,17 @@
   var sharedSb = null;   /* عميل Supabase واحد للصفحة كلها (الدخول + الجولات + أزرار أسرع إصبع) */
   var sbReadyResolve = null;
   var sbReady = new Promise(function(res){ sbReadyResolve = res; });   /* يتحقق أول ما تجهز مكتبة Supabase */
+  /* ============ (v37) الاتصال الحي (live.js): نكشف الاتصال الميت بسرعة ونرجع بسرعة ============
+     لو شبكة جهاز الشاشة تغيّرت أو الجهاز نام، الاتصال الحي يموت بصمت، والمكتبة ما تدري إلا بعد 25–50 ثانية (والشاشة
+     «صمّاء» طول هالوقت: لا ضغطات ولا اختيارات توصل). الحين: نبضة كل 10 ثواني، وأي نبضة ما رجع ردها خلال ثانيتين ونص
+     = الاتصال ميت، والمكتبة تقفله وترجع على طول (وترجّع القنوات لحالها). لو live.js ما تحمّل: مثل قبل بالضبط */
+  var rtLive = null;
+  function rtLiveOpts(){ return window.SahraLive ? SahraLive.options() : {}; }
+  function rtLiveHook(){
+    if(!window.SahraLive || !sharedSb) return;
+    rtLive = SahraLive.watch(sharedSb, { base: 4000 });   /* الشاشة تصبر أكثر قبل ما تحكم إن اتصالها ميت (إنذار كاذب عندها يقطع الغرفة كلها لحظة) */
+    document.addEventListener("visibilitychange", function(){ if(document.visibilityState === "visible") rtLive.probe(1500); });   /* رجع للصفحة: فحص فوري */
+  }
   var HIDDEN_GAMES = [];  /* الألعاب اللي خبّاها الأدمن */
   var TEAM_PALETTE = ["#3987e5","#d95926","#199e70","#c98500","#d55181","#008300"];
   var OLD_PALETTE = ["#63a897","#e07a9b","#e8a35f","#8d7ae0","#6fb0e0","#d9b23c"];   /* ألوان v4 — تتحوّل للجديدة */
@@ -2061,9 +2072,9 @@
   }
 
   /* الرسائل تطلع بالدور (8 بالثانية بالكثير) عشان ما نتجاوز حد القناة لو اللاعبين كثير */
-  function mkQueue(id, run){
+  function mkQueue(id, run, first){   /* first (v37): تأكيد اختيار لاعب يطلع قبل اللي بالطابور (ما ينتظر تحديثات الباقين) */
     MK.q = MK.q.filter(function(j){ return j.id !== id; });
-    MK.q.push({ id:id, run:run });
+    if(first) MK.q.unshift({ id:id, run:run }); else MK.q.push({ id:id, run:run });
     if(!MK.qT) mkPump();
   }
   function mkPump(){
@@ -2077,7 +2088,7 @@
     try{ var r = MK.ch.send({ type:"broadcast", event:event, payload:payload }); if(r && r.catch) r.catch(function(){}); }catch(e){}
   }
   /* «العرض» لجوال واحد: قائمة الأسماء (لو ما اختار اسمه) أو بطاقته — يتجهّز وقت الإرسال عشان يكون آخر شي */
-  function mkView(pid, pk, why){
+  function mkView(pid, pk, why, first){
     var id = pid + "|" + pk;
     if(why) MK.why[id] = why;
     mkQueue("v:" + id, function(){
@@ -2095,7 +2106,7 @@
         return MK_SUBTLE.encrypt({ name:"AES-GCM", iv:iv, additionalData:mkEnc.encode("v|" + pid) }, key, mkEnc.encode(JSON.stringify(v)))
           .then(function(ct){ mkPost("v", { to:pid, hk:L.pub, iv:mkB64(iv), ct:mkB64(ct) }); });
       }).catch(function(){});
-    });
+    }, first);
   }
   /* البطاقة: نفس رسالة الواتساب، والاختيار من قائمة بدال الرد برقم */
   function mkCard(pl){
@@ -2206,7 +2217,7 @@
       mRenderNight();
       if(pl.role === "mafia") store.mafia.players.forEach(function(x){ if(x.role === "mafia" && x !== pl && x.dev) mkView(x.dev.pid, x.dev.pk); });
     }
-    mkView(pl.dev.pid, pl.dev.pk);   /* تأكيد لجواله */
+    mkView(pl.dev.pid, pl.dev.pk, null, true);   /* تأكيد لجواله — (v37) أول واحد بالطابور */
   }
 
   function mkConnect(){
@@ -2220,8 +2231,8 @@
       MK.busy = false;
       if(MK.ch) return;
       var ch = sharedSb.channel("sahra-mcard-" + L.room, { config: { broadcast: { self:false }, presence: { key:"host" } } });
-      ch.on("broadcast", { event:"hi" }, function(m){ if(MK.ch === ch) mkOnHi(m && m.payload); });
-      ch.on("broadcast", { event:"msg" }, function(m){ if(MK.ch === ch) mkOnMsg(m && m.payload); });
+      ch.on("broadcast", { event:"hi" }, function(m){ if(rtLive) rtLive.mark(); if(MK.ch === ch) mkOnHi(m && m.payload); });
+      ch.on("broadcast", { event:"msg" }, function(m){ if(rtLive) rtLive.mark(); if(MK.ch === ch) mkOnMsg(m && m.payload); });
       ch.on("presence", { event:"sync" }, function(){
         if(MK.ch !== ch) return;
         var st = ch.presenceState(), on = {};
@@ -2557,7 +2568,8 @@
   function bzNewTok(key){
     var t = { slot: SahraSec.randHex(6), st: "armed", ex: buzz.excluded.slice(), on: buzz.only ? buzz.only.slice() : null };
     buzz.tokKey = key; buzz.tok = null;
-    buzz.tokP = SahraSec.hmacHex(store.buzz.sec, SahraSec.tokStr(store.buzz.room, t)).then(function(m){ t.mac = m; buzz.tok = t; });
+    var n = buzz.tokN = (buzz.tokN | 0) + 1;   /* (v37) آخر تذكرة انطلبت هي اللي تنحفظ، حتى لو حساب اللي قبلها خلص بعدها */
+    buzz.tokP = SahraSec.hmacHex(store.buzz.sec, SahraSec.tokStr(store.buzz.room, t)).then(function(m){ if(n !== buzz.tokN) return; t.mac = m; buzz.tok = t; });
   }
   /* رسالة موقّعة من الشاشة: {j: النص, s: التوقيع}. الجوال يتحقق بمفتاح الشاشة اللي عطته إياه قاعدة البيانات */
   function bzSendSignedNow(ch, event, obj, force){
@@ -2582,16 +2594,21 @@
       if(buzz.channel !== ch || buzz.status !== "on") return;
       var p = buzzPayload();
       buzz.sig = buzzSig(p);
-      p.tok = buzz.state === "armed" && buzz.tok ? buzz.tok : null;   /* الجوال يرسلها مع ضغطته لقاعدة البيانات */
+      p.tok = buzz.state === "armed" && buzz.tok ? buzz.tok : null;   /* رقم جولة الضغط (slot) للضغطة السريعة، والتذكرة كاملة لطريق قاعدة البيانات الاحتياطي */
+      p.fp = 1;                                                       /* (v37) الشاشة تقبل الضغطة السريعة الموقّعة على القناة الحية */
       return bzSendSignedNow(ch, "state", p);
     }).catch(function(){});
   }
   /* شهادة الجهاز: قاعدة البيانات وقّعتها بسر الغرفة (الجهاز X تابع للفريق Y ومفتاحه Z) */
   function bzCertOk(c){
     if(!c || typeof c.dev !== "string" || typeof c.team !== "string" || typeof c.role !== "string" || typeof c.pk !== "string" || typeof c.mac !== "string") return Promise.resolve(false);
-    var k = c.dev + "|" + c.mac;
+    /* (v37، إصلاح أمني) مفتاح الحفظ = كل اللي وقّعته قاعدة البيانات (الجهاز والفريق والدور والمفتاح العام) + التوقيع.
+       قبل كان «الجهاز + التوقيع» بس: يعني بعد ما نتحقق من شهادة جوال حقيقي مرة، أي شهادة تحمل نفس رقم الجهاز ونفس
+       التوقيع تنقبل من الحفظ حتى لو تبدّل فيها الفريق أو المفتاح العام — ودخيل يعرف رمز الغرفة يقدر ينسخهم من القناة
+       ويوقّع بمفتاحه هو باسم أي فريق */
+    var str = SahraSec.certStr(store.buzz.room, c), k = str + "|" + c.mac;
     if(buzz.certs[k]) return Promise.resolve(true);
-    return SahraSec.hmacOk(store.buzz.sec, SahraSec.certStr(store.buzz.room, c), c.mac).then(function(ok){ if(ok) buzz.certs[k] = 1; return ok; });
+    return SahraSec.hmacOk(store.buzz.sec, str, c.mac).then(function(ok){ if(ok) buzz.certs[k] = 1; return ok; });
   }
   /* رسالة جوال: {j, s, c}. الفريق والهوية من الشهادة دايمًا، مو من الرسالة */
   function bzVerifyPhone(env){
@@ -2610,7 +2627,9 @@
   }
   function bzFromPhone(m, fn){
     var env = m && m.payload;
-    buzz.verQ = buzz.verQ.then(function(){ return bzVerifyPhone(env); }).then(function(p){ if(p) fn(p); }, function(){});
+    if(rtLive) rtLive.mark();   /* (v37) وصلنا شي من السيرفر: اتصال الشاشة حي */
+    /* (v37) الخطأ داخل المعالج ينمسك هنا: قبل كان يخلي الرسالة اللي بعدها بالطابور تنرمى بدون تحقق */
+    buzz.verQ = buzz.verQ.then(function(){ return bzVerifyPhone(env); }).then(function(p){ if(p) fn(p); }).then(null, function(){});
   }
   /* حضور الجوالات: نقبل بس الموقّع، والاسم والفريق منه */
   function bzVerifyMeta(meta){
@@ -2626,15 +2645,53 @@
   /* الفوز من قاعدة البيانات (أو من جوال الفائز لو الخدمة ما وصّلته): الإيصال لازم يكون بسر الغرفة */
   function bzOnWin(w){
     if(!w || typeof w !== "object" || typeof w.slot !== "string" || typeof w.team !== "string" || typeof w.dev !== "string" || !(+w.at > 0) || typeof w.mac !== "string") return;
+    var rx = Date.now();   /* (v37) وقت الوصول للشاشة (قبل التحقق): الترتيب والفروق تنحسب عليه */
+    if(rtLive) rtLive.mark();
     buzz.verQ = buzz.verQ.then(function(){ return SahraSec.hmacOk(store.buzz.sec, SahraSec.winStr(store.buzz.room, w), w.mac); }).then(function(ok){
-      if(!ok || buzz.state !== "armed" || !buzz.tok || buzz.tok.slot !== w.slot) return;   /* جولة قديمة، أو الأزرار انقفلت */
+      if(!ok) return;
       var team = teamOf(w.team);
-      if(!team || buzz.excluded.indexOf(team.id) !== -1 || (buzz.only && buzz.only.indexOf(team.id) === -1)) return;
-      buzz.winSlot = w.slot;
+      if(!team || buzz.excluded.indexOf(team.id) !== -1) return;
+      if(buzz.state === "locked" && buzz.winSlot === w.slot){
+        /* (v37) إثبات من قاعدة البيانات وصل بعد ما انحسمت الجولة (جوال ضغط بالطريق الاحتياطي): خانة «مين ضغط» بس */
+        if(w.dev !== buzz.winnerPid && !(buzz.winOnly && buzz.winOnly.indexOf(team.id) === -1)) buzzLogAdd(team, buzz.names[w.dev] || "", w.dev, "late", Math.max(0, rx - (buzz.winAt || rx)));
+        return;
+      }
+      if(buzz.state !== "armed" || buzz.lastSent !== "armed" || !buzz.tok || buzz.tok.slot !== w.slot) return;   /* جولة قديمة، أو الأزرار انقفلت (lastSent: شوف bzFast) */
+      if(buzz.only && buzz.only.indexOf(team.id) === -1) return;
+      buzz.winSlot = w.slot; buzz.winAt = rx; buzz.winOnly = buzz.only ? buzz.only.slice() : null;
       buzzTakeWinner(team, buzz.names[w.dev] || "", w.dev);
       setTimeout(function(){ bzLate(w.slot, w.dev); }, 1200);   /* خانة «مين ضغط»: اللي ضغطوا بعده، بترتيب قاعدة البيانات */
       setTimeout(function(){ bzLate(w.slot, w.dev); }, 4000);
-    }, function(){});
+    }).then(null, function(){});
+  }
+  /* ======================================================================
+     (v37) الضغطة السريعة: الجوال يرسل ضغطته على القناة الحية المفتوحة (موقّعة بمفتاح جهازه، ومعها شهادته من قاعدة
+     البيانات ورقم جولة الضغط)، والشاشة تحكم بترتيب الوصول: أول ضغطة سليمة توصل تقفل الباقين.
+     ليش: طريق قاعدة البيانات طلب جديد لكل ضغطة (أبطأ بمرات، وسرعته تتفاوت من جوال لجوال حسب حالة اتصاله،
+     فاللي ضغط أول ممكن يخسر). الاتصال الحي مفتوح أصلًا عند كل الجوالات وزمنه متقارب.
+     الحماية نفسها: الفريق والهوية من الشهادة (HMAC بسر الغرفة)، والتوقيع بمفتاح الجهاز، والضغطة مربوطة برقم الجولة
+     (ما تنفع إعادة ضغطة قديمة). وطريق قاعدة البيانات باقي احتياط («win»): الشاشة تقبل أول إثبات سليم يوصلها.
+     ====================================================================== */
+  function bzFast(m){
+    var env = m && m.payload, rx = Date.now();   /* وقت الوصول قبل التحقق: الترتيب ما يتأثر بمدة التحقق (طابور verQ بالترتيب) */
+    if(rtLive) rtLive.mark();
+    buzz.verQ = buzz.verQ.then(function(){ return bzVerifyPhone(env); }).then(function(p){
+      if(!p || p.role !== "buzz" || typeof p.slot !== "string") return;
+      var team = teamOf(p.team);
+      if(!team || buzz.excluded.indexOf(team.id) !== -1) return;
+      var name = buzz.names[p.pid] || "";
+      if(buzz.state === "locked"){
+        /* ضغط بعد الأول بنفس الجولة: ينضاف لخانة «مين ضغط» بس، بفرق وصوله عن الأول */
+        if(buzz.winSlot === p.slot && p.pid !== buzz.winnerPid && !(buzz.winOnly && buzz.winOnly.indexOf(team.id) === -1)) buzzLogAdd(team, name, p.pid, "late", Math.max(0, rx - (buzz.winAt || rx)));   /* winOnly: فرصة الخصم — الفريق اللي ما كان دوره ما ينكتب */
+        return;
+      }
+      /* ضغطة من جولة قديمة، أو الأزرار مقفلة. lastSent: رقم الجولة الحالي لازم يكون انرسل فعلًا للجوالات (لو الأزرار
+         توها انفتحت من جديد والرقم الجديد ما طلع للحين، الرقم المحفوظ هو حق الجولة اللي قبلها وما يُقبل) */
+      if(buzz.state !== "armed" || buzz.lastSent !== "armed" || !buzz.tok || buzz.tok.slot !== p.slot) return;
+      if(buzz.only && buzz.only.indexOf(team.id) === -1) return;                    /* فرصة الخصم: الفريق اللي خلص وقته ينتظر */
+      buzz.winSlot = p.slot; buzz.winAt = rx; buzz.winOnly = buzz.only ? buzz.only.slice() : null;
+      buzzTakeWinner(team, name, p.pid);
+    }).then(null, function(){});
   }
   function bzLate(slot, winDev){
     if(buzz.winSlot !== slot || !sharedSb) return;
@@ -2698,7 +2755,7 @@
     if(!store.buzz.room){ store.buzz.room = buzzRoomGen(); persist(); }
     if(!buzz.client){
       buzz.client = sharedSb || window.supabase.createClient(window.SAHRA_SUPABASE_URL, window.SAHRA_SUPABASE_ANON_KEY, {
-        auth: { persistSession:false, autoRefreshToken:false, detectSessionInUrl:false }
+        auth: { persistSession:false, autoRefreshToken:false, detectSessionInUrl:false }, realtime: rtLiveOpts()
       });
     }
     buzz.status = "connecting"; renderBuzzUI();
@@ -2717,7 +2774,7 @@
     }, 2 * 3600 * 1000);
     var PV = buzz.pv;   /* (v26) غرفة محمية: كل رسالة جوال لازم تكون موقّعة، والضغطة القديمة ما تنقبل */
     var pay = function(m){ return (m && m.payload) || {}; };
-    ch.on("broadcast", { event:"buzz" }, function(m){ if(!PV) onBuzz(pay(m)); });
+    ch.on("broadcast", { event:"buzz" }, function(m){ if(PV) bzFast(m); else onBuzz(pay(m)); });   /* (v37) بالغرفة المحمية: ضغطة سريعة موقّعة */
     ch.on("broadcast", { event:"win" }, function(m){ if(PV) bzOnWin(pay(m)); });
     ch.on("broadcast", { event:"hello" }, function(m){
       if(PV){
@@ -2782,7 +2839,7 @@
     buzz.only = null; buzz.onlyEnd = 0; buzzClearLog();
     var ch = buzz.channel; buzz.channel = null;
     if(ch && buzz.client && ch !== pvCh){ try{ buzz.client.removeChannel(ch); }catch(e){} }
-    buzz.tok = null; buzz.tokKey = ""; buzz.lastSent = ""; buzz.winSlot = "";
+    buzz.tok = null; buzz.tokKey = ""; buzz.lastSent = ""; buzz.winSlot = ""; buzz.winAt = 0; buzz.winOnly = null;
     buzz.status = "off"; buzz.state = "idle"; buzz.winner = null; buzz.winnerName = ""; buzz.winnerPid = null; buzz.excluded = []; buzz.presence = {}; buzz.pmic = {}; buzz.micPids = {}; buzz.oldPhones = false;
     if(!keepEnabled){ store.buzz.enabled = false; persist(); }
     renderBuzzUI();
@@ -7285,8 +7342,10 @@
       sbFailed = true; bootShowError("مكتبة Supabase ما تحمّلت — تأكد من اتصال الإنترنت وحدّث الصفحة"); return;
     }
     sharedSb = window.supabase.createClient(window.SAHRA_SUPABASE_URL, window.SAHRA_SUPABASE_ANON_KEY, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "pkce" }
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "pkce" },
+      realtime: rtLiveOpts()   /* (v37) */
     });
+    rtLiveHook();
     sbReadyResolve(sharedSb);
     var urlErr = authError();
     if(!inited) bootEls.msg.textContent = "جاري التحقق من الدخول…";

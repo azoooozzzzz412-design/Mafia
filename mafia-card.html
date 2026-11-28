@@ -12,6 +12,7 @@
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@500;600;700&display=swap"></noscript>
 <link rel="stylesheet" href="theme.css?v=7">
 <link rel="preconnect" href="https://monovczlaegaezjkmpnm.supabase.co" crossorigin>
+<script src="live.js?v=1"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
 <script defer src="config.js"></script>
 <style>
@@ -192,20 +193,39 @@ document.addEventListener("DOMContentLoaded", function(){
   function connect(){
     setConn("connecting");
     var c = client.channel("sahra-mcard-" + room, { config: { broadcast: { self:false }, presence: { key:rec.pid } } });
-    c.on("broadcast", { event:"v" }, function(m){ if(ch === c) onView(m && m.payload); });
-    c.on("broadcast", { event:"host" }, function(m){ if(ch === c) onHost(m && m.payload); });
+    /* (v37) LIVE.mark: وصلنا شي من السيرفر = الاتصال حي */
+    c.on("broadcast", { event:"v" }, function(m){ LIVE.mark(); if(ch === c) onView(m && m.payload); });
+    c.on("broadcast", { event:"host" }, function(m){ LIVE.mark(); if(ch === c) onHost(m && m.payload); });
     c.subscribe(function(status){
       if(ch !== c) return;
-      if(status === "SUBSCRIBED"){ setConn("on"); track(); hi(); }
+      if(status === "SUBSCRIBED"){ setConn("on"); track(); hi(); resend(true); }   /* (v37) اختيار أو رسالة ما تأكدت قبل الانقطاع: نعيدها على الاتصال الجديد فورًا */
       else if(status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED"){ setConn("error"); }
       render();
     });
     ch = c;
   }
+  /* ===== (v37) الاتصال الحي (live.js): نكشف الاتصال الميت بسرعة ونرجع بسرعة =====
+     بالليل الجوالات تكون مقفلة أو مقلوبة، والاتصال يموت بصمت. قبل: لما الطبيب أو المحقق يفتح جواله ويختار، اختياره يضيع،
+     والمكتبة ما تدري إن الاتصال ميت إلا بعد 25–50 ثانية. الحين: نبضة كل 10 ثواني، وأي نبضة ما رجع ردها بالمهلة = الاتصال
+     ميت، والمكتبة تقفله وترجع على طول، والاختيار ينعاد أول ما يرجع الاتصال. ونفحص فورًا لما اللاعب يرجع للصفحة أو يختار.
+     لو live.js ما تحمّل: مثل قبل بالضبط */
+  var LV = window.SahraLive || null;
+  var LIVE = { ok:false, probe:function(){}, seen:function(){ return 0; }, mark:function(){}, rtt:function(){ return 0; } };
+  var HID = 0;   /* متى انخفت الصفحة آخر مرة */
+  function rtBusy(){ try{ var rt = client && client.realtime; return !!(rt && typeof rt.isConnecting === "function" && rt.isConnecting()); }catch(e){ return false; } }
+  /* آخر حل لو الاتصال ما رجع لحاله: نبني القناة من جديد. (v37) بالترتيب الآمن: نقفل الاتصال أول (عشان الخروج من القناة
+     القديمة يخلص فورًا حتى لو الاتصال ميت)، ثم نطلع منها، وبعدها بس نسوي الجديدة. قبل كانت الجديدة تنطلب والقديمة لسا ما
+     طلعت، والمكتبة ترجّع القديمة نفسها لو طلبنا نفس الاسم، فما كانت تشتغل إلا بعد محاولة ثانية */
+  var RC = { busy:false };
   function reconnect(){
-    var old = ch; ch = null;
-    if(old){ try{ client.removeChannel(old); }catch(e){} }
-    connect();
+    if(RC.busy) return;
+    var old = ch, rt = client && client.realtime; ch = null;
+    if(!old){ connect(); return; }
+    RC.busy = true; setConn("connecting");
+    var cap = function(p, ms){ return Promise.race([Promise.resolve(p).then(null, function(){}), new Promise(function(r){ setTimeout(r, ms); })]); };
+    var off = null; try{ off = rt && typeof rt.disconnect === "function" ? rt.disconnect() : null; }catch(e){}
+    cap(off, 3000).then(function(){ var p = null; try{ p = client.removeChannel(old); }catch(e){} return cap(p, 3000); })
+      .then(function(){ RC.busy = false; if(!ch) connect(); render(); });
   }
   function send(event, payload){
     if(!ch || S.conn !== "on") return false;
@@ -394,28 +414,44 @@ document.addEventListener("DOMContentLoaded", function(){
       if(S.pending ? S.pending.t === t : v.card.pick === t) return;
       S.pending = { t:t, night:v.card.night, at:Date.now() };
       sendSecret({ k:"pick", round:v.card.round, night:v.card.night, t:t });
+      LIVE.probe(1200);   /* (v37) نتأكد إن الاتصال حي وقت الاختيار: لو ميت يرجع بثواني والاختيار ينعاد لحاله */
       render();
     }
   });
 
   document.addEventListener("visibilitychange", function(){
-    if(document.visibilityState !== "visible") return;
-    if(S.conn !== "on") reconnect(); else hi();
+    if(document.visibilityState !== "visible"){ HID = Date.now(); return; }
+    /* (v37) رجع للصفحة (الجوال كان مقفل): نفحص الاتصال فورًا — لو ما رد خلال ثانية تقريبًا المكتبة تقفله وترجع (قبل: لين
+       50 ثانية)، وترجّع القناة نفسها لحالها. والمراقبة تحت تتدخل لو طوّلت */
+    /* مهلة الفحص حسب كم كانت الصفحة مخفية: كل ما طالت، الاتصال غالبًا ميت فنقصّر المهلة */
+    var hid = HID ? Date.now() - HID : 0;
+    LIVE.probe(hid > 15000 ? 600 : hid > 5000 ? 800 : 1200);   /* live.js يطوّلها لحاله لو الشبكة بطيئة */
+    if(S.conn === "on") hi();
+    /* مو متصلين: لو المراقبة مو شغالة (live.js ما تحمّل) نبني القناة من جديد مثل قبل. ولو شغالة: المكتبة ترجع لحالها،
+       وما نتدخل إلا لو الانقطاع قديم (أكثر من 3 ثواني) وهي مو قاعدة تتصل الحين (عشان ما نلغي محاولة توها بدأت) */
+    else if(!LIVE.ok || (Date.now() - S.connSince > 3000 && !rtBusy())) reconnect();
     render();
   });
+  /* اللي ما تأكد وصوله للشاشة (اختيار أو رسالة) نعيد نرسله (الشاشة تتجاهل المكرر). now = فورًا (الاتصال توه رجع) */
+  function resend(now){
+    var t = Date.now(), v = S.view;
+    if(S.conn !== "on") return;
+    if(S.pending && v && v.card && (now || t - S.pending.at > 2000)){   /* (v37) كل ثانيتين بدل 6 */
+      S.pending.at = t;
+      sendSecret({ k:"pick", round:v.card.round, night:v.card.night, t:S.pending.t });
+      if(!now) LIVE.probe(1500);   /* ما وصل تأكيد من ثانيتين: نشك بالاتصال */
+    }
+    S.chatPend.forEach(function(p){
+      if(now || t - p.at > 3000){ p.at = t; sendSecret({ k:"chat", round:p.round, t:p.t, cid:p.cid }); }   /* (v37) كل 3 ثواني بدل 6 */
+    });
+  }
   /* مراقبة: نعيد الاتصال لو طوّل الانقطاع، ونعيد الطلب لو الشاشة ما ردّت، ونعيد إرسال الاختيار لو ما تأكد */
   setInterval(function(){
     var now = Date.now(), v = S.view;
     if(S.conn === "error" && now - S.connSince > 8000) reconnect();
     else if(S.conn === "connecting" && now - S.connSince > 20000) reconnect();
     else if(S.conn === "on" && (!v || S.claiming) && now - S.hiAt > 5000) hi();
-    if(S.pending && now - S.pending.at > 6000 && v && v.card){
-      S.pending.at = now;
-      sendSecret({ k:"pick", round:v.card.round, night:v.card.night, t:S.pending.t });
-    }
-    S.chatPend.forEach(function(p){   /* رسالة ما تأكدت؟ نعيد نرسلها (الشاشة تتجاهل المكرر) */
-      if(now - p.at > 6000){ p.at = now; sendSecret({ k:"chat", round:p.round, t:p.t, cid:p.cid }); }
-    });
+    resend(false);
     seenCheck();
     render();
   }, 1000);
@@ -423,8 +459,10 @@ document.addEventListener("DOMContentLoaded", function(){
   render();
   loadKeys().then(function(){
     client = window.supabase.createClient(window.SAHRA_SUPABASE_URL, window.SAHRA_SUPABASE_ANON_KEY, {
-      auth: { persistSession:false, autoRefreshToken:false, detectSessionInUrl:false }
+      auth: { persistSession:false, autoRefreshToken:false, detectSessionInUrl:false },
+      realtime: LV ? LV.options() : {}
     });
+    if(LV) LIVE = LV.watch(client);
     connect();
   }).catch(function(){ fatal("⚠️", "متصفحك ما يدعم البطاقات", "حدّث المتصفح، أو افتح الرابط بـ Chrome أو Safari."); });
 });

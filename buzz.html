@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <script src="i18n.js?v=24"></script>
 <script src="sec.js?v=26"></script>
+<script src="live.js?v=1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#050507">
@@ -310,9 +311,18 @@ document.addEventListener("DOMContentLoaded", function(){
   }
   els.foot.innerHTML = "رمز الغرفة: <b>" + esc(room) + "</b>";
 
+  /* ===== (v37) الاتصال الحي (live.js): نكشف الاتصال الميت بسرعة ونرجع بسرعة =====
+     لما الجوال ينام أو تتغير شبكته، الاتصال يموت بصمت، وكان الجوال يبقى «أصم» 25–50 ثانية (ما يشوف الجولة الجديدة ولا
+     توصل ضغطته). الحين: نبضة كل 10 ثواني، وأي نبضة ما رجع ردها بالمهلة = الاتصال ميت، والمكتبة تقفله وترجع على طول.
+     ونفحص فورًا لما اللاعب يرجع للصفحة، أو تتغير الشبكة، أو يضغط. لو live.js ما تحمّل: مثل قبل بالضبط */
+  var LV = window.SahraLive || null;
   client = window.supabase.createClient(window.SAHRA_SUPABASE_URL, window.SAHRA_SUPABASE_ANON_KEY, {
-    auth: { persistSession:false, autoRefreshToken:false, detectSessionInUrl:false }
+    auth: { persistSession:false, autoRefreshToken:false, detectSessionInUrl:false },
+    realtime: LV ? LV.options() : {}
   });
+  var LIVE = LV ? LV.watch(client) : { ok:false, probe:function(){}, seen:function(){ return 0; }, mark:function(){}, rtt:function(){ return 0; } };
+  var HID = 0;   /* متى انخفت الصفحة آخر مرة */
+  function rtBusy(){ try{ var rt = client && client.realtime; return !!(rt && typeof rt.isConnecting === "function" && rt.isConnecting()); }catch(e){ return false; } }
 
   /* ===== (v26) هوية الجهاز بالغرفة المحمية ===== */
   var ID_KEY = "sahra-bz:" + room + ":" + teamId;
@@ -336,6 +346,7 @@ document.addEventListener("DOMContentLoaded", function(){
   /* رسالة من الشاشة: نتحقق من توقيعها بمفتاح الشاشة (من قاعدة البيانات)، ومن ترتيبها (ما نقبل رسالة قديمة تنعاد) */
   function fromHost(env, fn){
     if(DEAD) return;
+    LIVE.mark();   /* (v37) وصلنا شي من السيرفر: الاتصال حي (حتى لو الرسالة نفسها ما تنقبل) */
     if(!PROT){
       /* باركود بدون سر الفريق والشاشة محمية (رسائلها موقّعة): الرابط قديم — نطلب مسح الباركود الجديد */
       if(env && typeof env.j === "string" && typeof env.s === "string"){
@@ -365,13 +376,57 @@ document.addEventListener("DOMContentLoaded", function(){
     return true;
   }
 
+  /* ===== (v37) الضغطة السريعة =====
+     الضغطة تروح للشاشة على الاتصال الحي المفتوح (موقّعة بمفتاح الجهاز ومعها شهادته ورقم جولة الضغط)، والشاشة تحكم
+     بترتيب الوصول. قبل كانت تروح لقاعدة البيانات أول: طلب جديد لكل ضغطة، أبطأ بكثير، وسرعته تتفاوت من جوال لجوال
+     (فاللي ضغط أول ممكن يخسر). قاعدة البيانات باقية احتياط: لو السيرفر ما أكد استلام الضغطة بسرعة (الاتصال ميت)
+     نرسلها بالطريق القديم، والشاشة تقبل أول إثبات سليم يوصلها.
+     التوقيع يتجهز أول ما تنفتح الجولة، فوقت الضغط ما فيه إلا الإرسال. */
+  var PRE = null, FP = null;
+  function fpOn(){ var h = S.host; return !!(PROT && h && h.fp && h.state === "armed" && h.tok && typeof h.tok.slot === "string" && ID && myKey); }
+  function fpPrepare(){
+    if(!fpOn()) return;
+    var slot = S.host.tok.slot;
+    if(PRE && PRE.slot === slot) return;
+    var pre = PRE = { slot: slot, env: null }, j = JSON.stringify({ slot: slot, _r: room, _t: Date.now() });
+    SQ = SQ.then(function(){ return SahraSec.sign(myKey, j); }).then(function(s){ pre.env = { j: j, s: s, c: ID.cert }; }, function(){});
+  }
+  function fpClear(){ clearTimeout(S.fpT); clearTimeout(S.fpT2); FP = null; }
+  /* كم ننتظر تأكيد السيرفر قبل الاحتياط: زمن الرد المعتاد لهالجوال + 150 ملي ثانية (بين 250 و900) */
+  function fpWait(){ return Math.max(250, Math.min(900, (LIVE.rtt() || 300) + 150)); }
+  function fpLive(st){ var h = S.host; return FP === st && !!h && h.state === "armed" && !!h.tok && h.tok.slot === st.slot; }
+  function fpSend(st){
+    var pre = PRE;
+    if(!pre || pre.slot !== st.slot || !pre.env || !ch || S.conn !== "on") return false;
+    var r = null;
+    try{ r = ch.send({ type:"broadcast", event:"buzz", payload: pre.env }, { timeout: 5000 }); }catch(e){ return false; }
+    if(r && r.then) r.then(function(x){ if(x === "ok"){ st.ok = true; LIVE.mark(); } }, function(){}); else st.ok = true;
+    return true;
+  }
+  function fpBackup(st){ if(st.db || !fpLive(st)) return; st.db = true; pressDb(); }
+  function fpGo(){
+    if(!fpOn()) return false;
+    fpClear();
+    var st = FP = { slot: S.host.tok.slot, at: Date.now(), ok: false, db: false };
+    fpPrepare();
+    if(!ch || S.conn !== "on"){ fpBackup(st); return true; }                    /* القناة مو جاهزة أصلًا: الطريق القديم على طول */
+    if(!fpSend(st)) SQ = SQ.then(function(){ if(FP === st) fpSend(st); });     /* التوقيع لسا ما جهز (ضغط بنفس لحظة فتح الأزرار) */
+    LIVE.probe(1200);
+    /* ما وصلنا شي من السيرفر من أكثر من 12 ثانية (لا نبضة ولا رسالة): الاتصال مشكوك فيه، فالاحتياط يطلع مع الضغطة بنفس اللحظة */
+    if(LIVE.ok && Date.now() - LIVE.seen() > 12000) fpBackup(st);
+    S.fpT = setTimeout(function(){ if(!st.ok) fpBackup(st); }, fpWait());      /* السيرفر ما أكد الاستلام: الاتصال غالبًا ميت */
+    S.fpT2 = setTimeout(function(){ fpBackup(st); }, 2000);                    /* تأكد الاستلام بس الشاشة ما قفلت الجولة */
+    return true;
+  }
+  function fpResend(){ var st = FP; if(st && !st.ok && fpLive(st) && Date.now() - st.at < 5000) fpSend(st); }
+
   function setConn(c){ if(S.conn !== c){ S.conn = c; S.connSince = Date.now(); } }
   function connect(){
     if(DEAD || (PROT && !myKey)) return;   /* (v26) بالغرفة المحمية: ما نتصل قبل ما ناخذ هوية الجهاز */
     if(ch){ var old = ch; ch = null; try{ client.removeChannel(old); }catch(e){} }   /* قناة وحدة بس، دايمًا */
     setConn("connecting");
     var c = client.channel("sahra-buzz-" + room, {
-      config: { broadcast: { self:false }, presence: { key:pid } }
+      config: { broadcast: { self:false, ack:true }, presence: { key:pid } }   /* (v37) ack: السيرفر يأكد استلام رسالتنا (نعرف بسرعة لو الاتصال ميت) */
     });
     c.on("broadcast", { event:"state" }, function(m){ if(ch === c) fromHost(m && m.payload, onState); });
     c.on("broadcast", { event:"bye" }, function(m){ if(ch === c) fromHost(m && m.payload, function(){ S.lastSeen = 0; render(); }); });   /* (v25) المقدّم طفّى الأزرار — «ننتظر الشاشة» على طول */
@@ -381,6 +436,7 @@ document.addEventListener("DOMContentLoaded", function(){
         setConn("on");
         track(true);
         hello();
+        fpResend();   /* (v37) ضغطة ما تأكد وصولها قبل الانقطاع: نعيدها على الاتصال الجديد */
       } else if(status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED"){
         setConn("error");
       }
@@ -388,11 +444,19 @@ document.addEventListener("DOMContentLoaded", function(){
     });
     ch = c;
   }
+  /* آخر حل لو الاتصال ما رجع لحاله: نبني القناة من جديد. (v37) بالترتيب الآمن: نقفل الاتصال أول (عشان الخروج من القناة
+     القديمة يخلص فورًا حتى لو الاتصال ميت)، ثم نطلع منها، وبعدها بس نسوي الجديدة. قبل كانت الجديدة تنطلب والقديمة لسا ما
+     طلعت، والمكتبة ترجّع القديمة نفسها لو طلبنا نفس الاسم، فما كانت تشتغل إلا بعد محاولة ثانية */
+  var RC = { busy:false };
   function reconnect(){
-    if(DEAD || (PROT && !myKey)) return;
-    var old = ch; ch = null;
-    if(old){ try{ client.removeChannel(old); }catch(e){} }
-    connect();
+    if(DEAD || (PROT && !myKey) || RC.busy) return;
+    var old = ch, rt = client && client.realtime; ch = null;
+    if(!old){ connect(); return; }
+    RC.busy = true; setConn("connecting");
+    var cap = function(p, ms){ return Promise.race([Promise.resolve(p).then(null, function(){}), new Promise(function(r){ setTimeout(r, ms); })]); };
+    var off = null; try{ off = rt && typeof rt.disconnect === "function" ? rt.disconnect() : null; }catch(e){}
+    cap(off, 3000).then(function(){ var p = null; try{ p = client.removeChannel(old); }catch(e){} return cap(p, 3000); })
+      .then(function(){ RC.busy = false; if(!ch && !DEAD) connect(); render(); });
   }
   function send(event, payload){
     if(!ch || S.conn !== "on") return false;
@@ -407,13 +471,13 @@ document.addEventListener("DOMContentLoaded", function(){
      (force: بعد كل اشتراك جديد بالقناة — السيرفر نسي اللي قبله) */
   function track(force){
     if(!ch || S.conn !== "on") return;
-    var meta = { team:teamId, pid:pid, name:myName, mic: R && R.ok ? 1 : 0, v:26 }, k = JSON.stringify(meta);
+    var meta = { team:teamId, pid:pid, name:myName, mic: R && R.ok ? 1 : 0, v:37 }, k = JSON.stringify(meta);
     if(!force && ch.__tk === k) return;
     ch.__tk = k;
     var c = ch;
     if(PROT){   /* (v26) حضورنا موقّع: الشاشة ما تعرض اسم لاعب إلا من جهاز مربوط بفريقه */
       if(!ID || !myKey) return;
-      var j = JSON.stringify({ name: myName, mic: meta.mic, v: 26, _r: room, _t: Date.now() });
+      var j = JSON.stringify({ name: myName, mic: meta.mic, v: 37, _r: room, _t: Date.now() });
       SQ = SQ.then(function(){ return SahraSec.sign(myKey, j); }).then(function(s){
         if(ch !== c) return;
         try{ var p = c.track({ j: j, s: s, c: ID.cert }); if(p && p.catch) p.catch(function(){}); }catch(e){}
@@ -450,6 +514,14 @@ document.addEventListener("DOMContentLoaded", function(){
     S.host = p; S.lastSeen = Date.now();
     /* الأزرار انفتحت من جديد (سؤال جديد أو «افتح للباقين») — نسمح بضغطة جديدة */
     if(p.state === "armed" && (!prev || prev.state !== "armed" || prev.qid !== p.qid)){ S.pressedQid = null; }
+    /* (v37) الضغطة السريعة: نجهّز ضغطة موقّعة لهالجولة أول ما تنفتح. ولو الجولة تجددت والأزرار ما انقفلت
+       (مثلًا انتهت فرصة الخصم) وضغطتنا كانت توها، نعيدها للجولة الجديدة بدل ما تضيع */
+    if(p.state !== "armed") fpClear();
+    else {
+      var again = FP && prev && prev.state === "armed" && prev.qid === p.qid && p.tok && FP.slot !== p.tok.slot && Date.now() - FP.at < 2500 && viewFromHost() === "pressed";
+      fpPrepare();
+      if(again) fpGo();
+    }
     if(p.state === "locked" && p.winner === teamId){
       var key = p.qid + "|" + (p.excluded || []).join(",");
       if(S.celebrated !== key){ S.celebrated = key; vibrate([80, 50, 120]); winSound(); }
@@ -1077,7 +1149,8 @@ document.addEventListener("DOMContentLoaded", function(){
     if(e && e.cancelable) e.preventDefault();
     unlockAudio(); keepAwake();
     if(view() !== "armed") return;
-    if(!(PROT ? pressDb() : send("buzz", { team:teamId, qid:S.host.qid, pid:pid, name:myName }))) return;
+    /* (v37) بالغرفة المحمية: الضغطة السريعة على الاتصال الحي لو الشاشة تقبلها (fp)، وإلا قاعدة البيانات مثل قبل */
+    if(!(PROT ? (fpOn() ? fpGo() : pressDb()) : send("buzz", { team:teamId, qid:S.host.qid, pid:pid, name:myName }))) return;
     S.pressedQid = S.host.qid; S.pressedAt = Date.now();
     vibrate(40); clickSound();
     render();
@@ -1098,9 +1171,9 @@ document.addEventListener("DOMContentLoaded", function(){
       if(d.won){
         var rcpt = { slot: d.slot, team: d.team, dev: d.dev, at: d.at, mac: d.mac };
         if(d.sent === false) send("win", rcpt);   /* قاعدة البيانات ما قدرت تعلن الفوز: نرسل الإيصال بنفسنا (الشاشة تتحقق منه) */
-        else setTimeout(function(){   /* أعلنت، بس لو الشاشة للحين ما قفلت الجولة بعد ثانية ونص (الرسالة ضاعت): نرسله بنفسنا */
+        else setTimeout(function(){   /* أعلنت، بس لو الشاشة للحين ما قفلت الجولة (الرسالة ضاعت أو تأخرت): نرسله بنفسنا. (v37) بعد 0.7 ثانية بدل 1.5 */
           if(S.host && S.host.tok && S.host.tok.slot === d.slot && S.host.state === "armed") send("win", rcpt);
-        }, 1500);
+        }, 700);
       }
     }, function(){});
     return true;
@@ -1151,10 +1224,17 @@ document.addEventListener("DOMContentLoaded", function(){
     }catch(e){}
   }
   document.addEventListener("visibilitychange", function(){
-    if(document.visibilityState !== "visible") return;
+    if(document.visibilityState !== "visible"){ HID = Date.now(); return; }
     keepAwake();
-    /* رجعنا للصفحة بعد ما طفت الشاشة — الاتصال غالبًا انقطع */
-    if(S.conn !== "on") reconnect(); else hello();
+    /* رجعنا للصفحة بعد ما طفت الشاشة — الاتصال غالبًا انقطع. (v37) نفحصه فورًا: لو ما رد خلال ثانية تقريبًا المكتبة تقفله وترجع
+       (قبل كان الجوال يبقى أصم لين 50 ثانية)، وترجّع القناة نفسها لحالها. والمراقبة تحت تتدخل لو طوّلت */
+    /* مهلة الفحص حسب كم كانت الصفحة مخفية: كل ما طالت، الاتصال غالبًا ميت فنقصّر المهلة */
+    var hid = HID ? Date.now() - HID : 0;
+    LIVE.probe(hid > 15000 ? 600 : hid > 5000 ? 800 : 1200);   /* live.js يطوّلها لحاله لو الشبكة بطيئة */
+    if(S.conn === "on") hello();
+    /* مو متصلين: لو المراقبة مو شغالة (live.js ما تحمّل) نبني القناة من جديد مثل قبل. ولو شغالة: المكتبة ترجع لحالها،
+       وما نتدخل إلا لو الانقطاع قديم (أكثر من 3 ثواني) وهي مو قاعدة تتصل الحين (عشان ما نلغي محاولة توها بدأت) */
+    else if(!LIVE.ok || (Date.now() - S.connSince > 3000 && !rtBusy())) reconnect();
     micCheck();
     render();
   });
@@ -1168,7 +1248,7 @@ document.addEventListener("DOMContentLoaded", function(){
       /* (v25) ما وصلت النبضة بوقتها: نطلب الحالة كل 5 ثواني (مثل قبل)، ولو طالت دقيقة كل 30 ثانية
          (الشاشة طافية — وهي ترسل الحالة لحالها أول ما ترجع) */
       var q = now - S.lastSeen, h = hbMs();
-      if(q > (h ? h + 5000 : 14000) && (Math.floor(now / 1000) % (q > (h ? h * 2 : 60000) ? 30 : 5) === 0)){ hello(); }
+      if(q > (h ? h + 5000 : 14000) && (Math.floor(now / 1000) % (q > (h ? h * 2 : 60000) ? 30 : 5) === 0)){ hello(); LIVE.probe(); }
     }
     render();
   }, 1000);
