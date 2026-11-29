@@ -30,9 +30,9 @@
       stWait:"Awaiting review", stOpen:"Awaiting payment", stPaid:"Paid", stCancel:"Canceled", stFail:"Rejected", err:"Some data could not be loaded" }
   };
   var L = function(){ return T[window.Adm.lang()]; };
-  var GN = { ar:{ trivia:"سين جيم", emoji:"تحدي الصور", letters:"الحروف", flags:"حزر العلم", heads:"على راسك", charades:"التمثيل", million:"طريق المليون", rope:"مربوطين", mafia:"المافيا" },
-             en:{ trivia:"Trivia", emoji:"Pictures", letters:"Letters", flags:"Flags", heads:"On Your Head", charades:"Charades", million:"Million", rope:"Tied Together", mafia:"Mafia" } };
-  var GI = { trivia:"filetext", emoji:"image", letters:"filetext", flags:"image", heads:"layers", charades:"film", million:"trend", rope:"library", mafia:"users" };
+  var GN = { ar:{ trivia:"سين جيم", emoji:"تحدي الصور", letters:"الحروف", flags:"حزر العلم", heads:"على راسك", charades:"التمثيل", million:"طريق المليون", rope:"مربوطين", mafia:"المافيا", mafia_online:"المافيا أونلاين" },
+             en:{ trivia:"Trivia", emoji:"Pictures", letters:"Letters", flags:"Flags", heads:"On Your Head", charades:"Charades", million:"Million", rope:"Tied Together", mafia:"Mafia", mafia_online:"Mafia Online" } };
+  var GI = { trivia:"filetext", emoji:"image", letters:"filetext", flags:"image", heads:"layers", charades:"film", million:"trend", rope:"library", mafia:"users", mafia_online:"users" };
   function esc(s){ return C.esc(String(s == null ? "" : s)); }
   function tz(ts, o){ return new Date(ts).toLocaleString("en-GB", Object.assign({ timeZone: "Asia/Riyadh" }, o)); }
   function hm(ts){ return ts ? tz(ts, { hour: "2-digit", minute: "2-digit", hour12: false }) : ""; }
