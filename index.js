@@ -236,9 +236,10 @@
     charades: { name:"التمثيل الصامت", ic:"i-charades", accent:"char", desc:"مثّل الفيلم أو المسلسل بدون كلام، وفريقك يحاول يخمّن قبل الوقت." },
     million:  { name:"طريق المليون", ic:"i-million", accent:"million", desc:"سؤال وأربع خيارات تصعب درجة درجة — على الكرسي الحار بالمساعدات، أو الكل يجاوب من جواله." },
     mafia:    { name:"المافيا", ic:"i-mafia", accent:"mafia", desc:"وزّع أدوار المافيا والمحقق والطبيب سرًا، وكل لاعب يشوف دوره بجواله." },
+    mafia_online: { name:"المافيا أونلاين", ic:"i-mafia", accent:"mafia", desc:"العبوا المافيا أونلاين — كل واحد من بيته بجواله: مايك وشات وطاولة 3D، والراوي يدير اللعبة والأدوار سرّية." },
     rope:     { name:"مربوطين", ic:"i-rope", accent:"rope", desc:"من 2 لين 8 لاعبين مربوطين بحبل — امشوا مع بعض، اقفزوا، وامسكوا اللي يطيح لين توصلون. جوالاتكم أيادي تحكم." }
   };
-  var GAME_ORDER = ["trivia","emoji","letters","flags","heads","charades","million","rope","mafia"];
+  var GAME_ORDER = ["trivia","emoji","letters","flags","heads","charades","million","rope","mafia","mafia_online"];
   var HEADS_DURS = [30, 45, 60, 90, 120];
   function icon(id, cls){ return '<svg class="ic' + (cls ? " " + cls : "") + '" aria-hidden="true"><use href="#' + id + '"/></svg>'; }
   function accentStyle(g){ var a = GAME_INFO[g].accent; return "--accent:var(--" + a + ");--accent-bright:var(--" + a + "-bright)"; }
@@ -328,6 +329,7 @@
       case "charades": return Math.max(3, Math.round(n * 1.4));
       case "million": return (store.million && store.million.pref === "all") ? Math.max(3, Math.round(n * 0.7)) : Math.max(4, Math.round(teams * (n * 0.55 + 1)));
       case "mafia": return 20;
+      case "mafia_online": return 25;
       case "rope": return 10;
     }
     return 10;
@@ -362,6 +364,7 @@
       case "charades": return arN(n, "عنوان واحد", "عنوانين", "عناوين", "عنوان");
       case "million": return (store.million && store.million.pref === "all") ? arN(n, "سؤال واحد", "سؤالين", "أسئلة", "سؤال") + " للكل" : "سلّم " + arN(n, "سؤال واحد", "سؤالين", "أسئلة", "سؤال") + " لكل فريق";
       case "mafia": return "توزيع أدوار لجولة وحدة";
+      case "mafia_online": return "كل توزيع أدوار بالغرفة = جولة وحدة من رصيد المقدّم";
       case "rope": return "مرحلة وحدة (الجاية بالترتيب من 200) — من 2 لين 8 لاعبين";
     }
     return "";
@@ -377,6 +380,7 @@
       case "charades": return arN(n, "عنوان واحد", "عنوانين", "عناوين", "عنوان");
       case "million": return arN(n, "سؤال واحد", "سؤالين", "أسئلة", "سؤال") + (short ? "" : ((store.million || {}).pref === "all" ? " للكل" : " لكل فريق"));
       case "mafia": return "جولة وحدة";
+      case "mafia_online": return "أول توزيع أدوار أونلاين مجانًا";
       case "rope": return short ? "المرحلة الأولى" : "المرحلة الأولى (سهلة) — جرّبوا الحبل";
     }
     return "";
@@ -533,7 +537,7 @@
   }
 
   /* ============ view router ============ */
-  var views = ["home","plan","trivia","emoji","letters","flags","heads","charades","million","rope","mafia"];
+  var views = ["home","plan","trivia","emoji","letters","flags","heads","charades","million","rope","mafia","mafia_online"];
   var curView = "home";
   function showView(name){
     if(GAME_ORDER.indexOf(name) !== -1 && HIDDEN_GAMES.indexOf(name) !== -1 && !ACCT.admin){ toast("هذي اللعبة مقفلة حاليًا 🔒"); name = "home"; }
@@ -544,7 +548,8 @@
     /* أي انتقال بين الألعاب يقفل أزرار «أسرع إصبع» — اللعبة الجديدة تفتحها مع سؤالها */
     if(typeof buzzIdle === "function") buzzIdle();
     views.forEach(function(v){
-      document.getElementById("view-"+v).hidden = (v !== name);
+      var vs = document.getElementById("view-"+v);   /* صفحة قديمة بدون الشاشة الجديدة ما توقف السكربت */
+      if(vs) vs.hidden = (v !== name);
     });
     document.querySelectorAll(".nav-pills button").forEach(function(btn){
       btn.classList.toggle("active", btn.getAttribute("data-view") === name);
@@ -561,6 +566,7 @@
     if(name === "million") mlOpen();
     if(name === "rope") ropeOpen(); else ropeLeave();
     if(name === "mafia") mRender();
+    if(name === "mafia_online") mOnlineRender();
     renderPlanBar();
     window.scrollTo({top:0, behavior:"instant" in window ? "instant" : "auto"});
   }
@@ -606,6 +612,7 @@
       else { b.textContent = "🔒"; b.classList.add("lock"); }
     });
     renderHomeCredits();
+    if(typeof moRoundRender === "function") moRoundRender();
     if(typeof fitTopbar === "function") fitTopbar();
   }
   function renderHomeCredits(){
@@ -1766,6 +1773,7 @@
     remaining.forEach(function(p){ assigned[p.id] = "citizen"; });
     store.mafia.players.forEach(function(p){ p.role = assigned[p.id]; p.sent = false; p.seen = 0; });
     store.mafia.night = 1; store.mafia.picks = {}; store.mafia.chat = []; MK.flash = {};   /* (v16) جولة جديدة = اختيارات وشات جديد */
+    mResetPhases();   /* (v38) وتبدأ بالليلة 1: ما فيه ميتين ولا تصويت ولا شات محقق */
   }
 
   /* ============ (v16) 🎯 أختار الأدوار بنفسي (خيار) ============
@@ -1843,6 +1851,15 @@
     if(!trialUsed("mafia")) return "🎁 أول توزيع أدوار مجاني (تجربة)";
     return '🔒 خلصت تجربتك المجانية للمافيا — <button type="button" data-shop>اشترِ جولات</button>';
   }
+  /* (v39) نفس السطر لشاشة «المافيا أونلاين»: الخصم يصير داخل الغرفة (mafia.html) وقت توزيع الأدوار، وبنفس الترتيب: أدمن ← رصيد ← تجربة */
+  function moRoundText(){
+    if(!ME) return "";
+    if(ACCT.admin) return "👑 أدمن — توزيع الأدوار بالغرفة بدون خصم";
+    if(ACCT.credits > 0) return "🎟️ كل توزيع أدوار بالغرفة = جولة وحدة من رصيدك (" + roundsWord(ACCT.credits) + ")";
+    if(!trialUsed("mafia_online")) return "🎁 أول توزيع أدوار بالغرفة مجاني (تجربة)";
+    return '🔒 خلصت تجربتك المجانية للمافيا أونلاين — <button type="button" data-shop>اشترِ جولات</button>';
+  }
+  function moRoundRender(){ var el = document.getElementById("moRoundLine"); if(el) el.innerHTML = moRoundText(); }
   mEls.mStartBtn.addEventListener("click", function(){
     if(store.mafia.players.length < 4) return;
     mChooseRoles().then(function(forced){
@@ -1873,15 +1890,17 @@
     });
   });
   mEls.mNewCaseBtn.addEventListener("click", function(){
-    store.mafia.caseId = null; store.mafia.round = 0; store.mafia.night = 1; store.mafia.picks = {}; store.mafia.chat = [];
+    store.mafia.caseId = null; store.mafia.round = 0; store.mafia.night = 1; store.mafia.picks = {}; store.mafia.chat = []; mResetPhases();
     store.mafia.players.forEach(function(p){ p.role=null; p.sent=false; p.seen=0; });
     persist(); mRender(); mkAll();   /* الجوالات ترجع «ننتظر المقدّم يوزّع الأدوار» */
   });
 
   /* (v16) حالة كل لاعب: مسح الباركود؟ جواله متصل؟ فتح بطاقته؟ — والضغط يفتح رسالته (الواتساب احتياط) */
   function mRenderPlayerGrid(){
-    var round = store.mafia.round | 0;
+    var round = store.mafia.round | 0, showDead = !!store.mafia.showPicks && !!store.mafia.caseId, dd = mDead();   /* (v38) علامة 💀 تتبع مفتاح «اعرض/اخفِ» عشان الشاشة ما تعلن مين طلع */
     mEls.mPlayerGrid.innerHTML = store.mafia.players.map(function(p){
+      if(showDead && dd[p.id]) return '<div class="p-card dead" data-id="'+p.id+'"><span class="pc-top"><span class="pc-name">'+escapeHtml(p.name)+'</span><span class="pc-icon">💀</span></span>'
+        + '<span class="pc-status">طلع من اللعبة</span><button class="btn-ghost btn-sm pc-rev" type="button" data-revive="'+p.id+'">↩️ رجّعه</button></div>';
       var st = p.dev ? (p.seen === round ? ["seen", "👁️ شاف بطاقته"] : MK.online[p.dev.pid] ? ["on", "📱 متصل — ما فتح بطاقته"] : ["off", "📴 جواله مو متصل"])
              : p.sent ? ["sent", "💬 انفتحت رسالته بالواتساب"] : ["", "⏳ ما مسح الباركود"];
       return '<button class="p-card'+(st[0]?' '+st[0]:'')+'" type="button" data-id="'+p.id+'">'
@@ -1889,7 +1908,10 @@
         + '<span class="pc-status">'+st[1]+'<span class="dot"></span></span></button>';
     }).join("");
   }
-  mEls.mPlayerGrid.addEventListener("click", function(e){ var c = e.target.closest(".p-card"); if(c) mOpenTicket(c.getAttribute("data-id")); });
+  mEls.mPlayerGrid.addEventListener("click", function(e){
+    var r = e.target.closest("[data-revive]"); if(r){ mRevive(r.getAttribute("data-revive")); return; }
+    var c = e.target.closest(".p-card"); if(c) mOpenTicket(c.getAttribute("data-id"));
+  });
 
   function mRosterList(p){
     return store.mafia.players.map(function(x,i){ return (i+1)+". "+x.name+(x.id===p.id?" (أنت)":""); }).join("\n");
@@ -2017,7 +2039,7 @@
      القناة اللحظية عامة: كل جوال يتفق مع الشاشة على مفتاح سري خاص فيه (ECDH)، والبطاقات والاختيارات تمشي مشفّرة (AES-GCM)،
      فاللي يتصنّت على القناة ما يقرا دور أحد ولا يرسل اختيار باسم أحد. والباركود فيه بصمة مفتاح الشاشة عشان ما أحد ينتحلها. */
   var MK = { ch:null, status:"off", wait:false, busy:false, rt:null, hb:null, link:null, priv:null, keys:{}, nKeys:0,
-             peers:{}, why:{}, online:{}, q:[], qT:null, seq:0, hiT:0, hiN:0, flash:{}, chatAt:{} };
+             peers:{}, why:{}, online:{}, q:[], qT:null, seq:0, hiT:0, hiN:0, flash:{}, chatAt:{}, voteAt:{}, dSeen:{}, cw:{ kind:"gang", det:"" }, tie:null };
   var MK_SUBTLE = window.crypto && window.crypto.subtle && window.TextEncoder ? window.crypto.subtle : null;
   var mkEnc = MK_SUBTLE ? new TextEncoder() : null, mkDec = MK_SUBTLE ? new TextDecoder() : null;
   var CHOICE_Q = { mafia:"🎯 اختاروا ضحيتكم الليلة", detective:"🔎 مين تحقق معه الليلة؟", doctor:"💉 مين تحمي الليلة؟ (تقدر تختار نفسك)" };
@@ -2029,7 +2051,19 @@
   function mChat(){ if(!Array.isArray(store.mafia.chat)) store.mafia.chat = []; return store.mafia.chat; }   /* 💬 شات العصابة لهالجولة */
   function mPlayer(id){ return store.mafia.players.find(function(p){ return p.id === id; }) || null; }
   /* المافيا يختارون من غير المافيا، والمحقق من غيره، والطبيب أي أحد (حتى نفسه) */
-  function mCanPick(p, t){ return p.role === "mafia" ? t.role !== "mafia" : p.role === "detective" ? t.id !== p.id : p.role === "doctor"; }
+  function mCanPick(p, t){ return mAlive(t) && (p.role === "mafia" ? t.role !== "mafia" : p.role === "detective" ? t.id !== p.id : p.role === "doctor"); }
+  /* (v38) ليل ونهار: الطور، الأموات، التصويت، شات المحقق. كل الحقول اختيارية — لعبة محفوظة قديمة = الليلة 1 */
+  function mPhase(){ return store.mafia.phase === "day" ? "day" : "night"; }
+  function mDead(){ if(!isObj(store.mafia.dead)) store.mafia.dead = {}; return store.mafia.dead; }
+  function mAlive(p){ return !!p && !mDead()[p.id]; }
+  function mDchat(){ if(!isObj(store.mafia.dchat)) store.mafia.dchat = {}; return store.mafia.dchat; }
+  function mVoteMode(){ return store.mafia.voteMode === "phone" ? "phone" : "talk"; }
+  function mVoteObj(){
+    if(!isObj(store.mafia.vote)) store.mafia.vote = { n:mNight(), open:false, ballots:{}, closed:false, out:null };
+    var V = store.mafia.vote; if(!isObj(V.ballots)) V.ballots = {};
+    return V;
+  }
+  function mResetPhases(){ var M = store.mafia; M.phase = "night"; M.dead = {}; M.last = null; M.vote = null; M.dchat = {}; MK.dSeen = {}; }
 
   /* رابط الباركود: رمز غرفة + مفتاح الشاشة — ينحفظ مع اللعبة عشان الباركود يبقى نفسه لو حدّثت الصفحة */
   function mkLinkOk(L){ return isObj(L) && /^[a-z0-9]{4,16}$/.test(L.room) && mkB64ok(L.pub, 100) && isObj(L.priv) && /^[\w-]{22}$/.test(L.h || ""); }
@@ -2108,30 +2142,42 @@
       }).catch(function(){});
     }, first);
   }
-  /* البطاقة: نفس رسالة الواتساب، والاختيار من قائمة بدال الرد برقم */
+  /* البطاقة: نفس رسالة الواتساب، والاختيار من قائمة بدال الرد برقم.
+     (v38) الطور: بالليل الاختيار، وبالنهار التصويت (لو فتحه المقدّم). اللاعب الميت ما يشوف قوائم ولا شات. نتيجة المحقق ما تنرسل لأي جوال أبدًا */
   function mkCard(pl){
     var meta = ROLE_META[pl.role];
     if(!store.mafia.caseId || !meta) return null;
-    var P = mPicks(), c = { caseId:store.mafia.caseId, round:store.mafia.round | 0, night:mNight(), role:pl.role, label:meta.label, icon:meta.icon, body:meta.body };
+    var P = mPicks(), ph = mPhase(), c = { caseId:store.mafia.caseId, round:store.mafia.round | 0, night:mNight(), role:pl.role, label:meta.label, icon:meta.icon, body:meta.body, phase:ph };
+    if(!mAlive(pl)){ c.dead = true; return c; }
     if(pl.role === "mafia") c.team = mMafiaTeamLine(pl);
-    if(CHOICE_Q[pl.role]){
+    if(CHOICE_Q[pl.role] && ph === "night"){
       c.ask = CHOICE_Q[pl.role];
       c.opts = store.mafia.players.filter(function(t){ return mCanPick(pl, t); }).map(function(t){ return { id:t.id, n:t.name }; });
       c.pick = P[pl.id] ? P[pl.id].t : null;
-      if(pl.role === "mafia") c.mates = store.mafia.players.filter(function(t){ return t.role === "mafia" && t.id !== pl.id; })   /* زملاءه بالعصابة وش اختاروا */
+      if(pl.role === "mafia") c.mates = store.mafia.players.filter(function(t){ return t.role === "mafia" && t.id !== pl.id && mAlive(t); })   /* زملاءه بالعصابة وش اختاروا */
         .map(function(t){ var q = P[t.id], tg = q && mPlayer(q.t); return { n:t.name, t:tg ? tg.name : "" }; });
     }
-    /* 💬 شات العصابة: بس لو المافيا اثنين أو أكثر */
-    if(pl.role === "mafia" && c.mates && c.mates.length) c.chat = mChat().slice(-30).map(function(x){
+    var V = ph === "day" && mVoteMode() === "phone" && isObj(store.mafia.vote) ? store.mafia.vote : null;
+    if(V && (V.open || V.closed)){
+      var b = isObj(V.ballots) ? V.ballots : {};
+      c.vote = { open:!!V.open && !V.closed, pick:typeof b[pl.id] === "string" ? b[pl.id] : null,
+                 opts:store.mafia.players.filter(function(t){ return t.id !== pl.id && mAlive(t); }).map(function(t){ return { id:t.id, n:t.name }; }) };
+    }
+    /* 💬 شات العصابة: لكل مافيا حي (حتى لو وحده — عشان المقدّم يكلمه) */
+    if(pl.role === "mafia") c.chat = mChat().slice(-30).map(function(x){
+      if(x.from === "host") return { n:"المقدّم 🎙️", me:false, host:true, t:x.t, cid:x.cid || "" };
       var w = mPlayer(x.from); return { n:w ? w.name : "؟", me:x.from === pl.id, t:x.t, cid:x.cid || "" };
     });
+    /* 💬 شات المحقق مع المقدّم */
+    if(pl.role === "detective") c.dchat = (mDchat()[pl.id] || []).slice(-30).map(function(x){ return { me:x.from === pl.id, t:x.t, cid:x.cid || "" }; });
     return c;
   }
-  /* رسالة من واحد من العصابة ← تنحفظ، وتروح (مشفّرة) لكل جوالات العصابة */
+  /* رسالة من واحد من العصابة ← تنحفظ، وتروح (مشفّرة) لكل جوالات العصابة الأحياء */
+  function mkGangSend(){ store.mafia.players.forEach(function(x){ if(x.role === "mafia" && x.dev) mkView(x.dev.pid, x.dev.pk); }); }
   function mkChat(pl, m){
-    if(!store.mafia.caseId || m.round !== store.mafia.round || pl.role !== "mafia") return;
+    if(!store.mafia.caseId || m.round !== store.mafia.round || pl.role !== "mafia" || !mAlive(pl)) return;
     var t = String(m.t || "").replace(/\s+/g, " ").trim().slice(0, 200), cid = typeof m.cid === "string" && /^[\w-]{4,24}$/.test(m.cid) ? m.cid : "";
-    if(!t || store.mafia.players.filter(function(x){ return x.role === "mafia"; }).length < 2) return;
+    if(!t) return;
     var C = mChat(), now = Date.now();
     if(!(cid && C.some(function(x){ return x.from === pl.id && x.cid === cid; }))){   /* نفس الرسالة وصلت مرتين؟ نأكدها بس */
       if(now - (MK.chatAt[pl.id] || 0) < 500) return;   /* أسرع من اللازم — جواله يعيد يرسلها */
@@ -2140,7 +2186,55 @@
       if(C.length > 40) C.splice(0, C.length - 40);
       persist(); mRenderNight();
     }
-    store.mafia.players.forEach(function(x){ if(x.role === "mafia" && x.dev) mkView(x.dev.pid, x.dev.pk); });
+    mkGangSend();
+  }
+  /* (v38) رسالة من المحقق للمقدّم (قناته الخاصة) */
+  function mkDchat(pl, m){
+    if(!store.mafia.caseId || m.round !== store.mafia.round || pl.role !== "detective" || !mAlive(pl)) return;
+    var t = String(m.t || "").replace(/\s+/g, " ").trim().slice(0, 200), cid = typeof m.cid === "string" && /^[\w-]{4,24}$/.test(m.cid) ? m.cid : "";
+    if(!t) return;
+    var D = mDchat(), L = D[pl.id] || (D[pl.id] = []), now = Date.now();
+    if(!(cid && L.some(function(x){ return x.from === pl.id && x.cid === cid; }))){
+      if(now - (MK.chatAt["d" + pl.id] || 0) < 500) return;
+      MK.chatAt["d" + pl.id] = now;
+      L.push({ from:pl.id, t:t, at:now, cid:cid });
+      if(L.length > 40) L.splice(0, L.length - 40);
+      persist(); mRenderNight();
+    }
+    mkView(pl.dev.pid, pl.dev.pk, null, true);
+  }
+  /* (v38) المقدّم يكتب: للعصابة، أو لمحقق معيّن */
+  function mHostSay(kind, pid, text){
+    var t = String(text || "").replace(/\s+/g, " ").trim().slice(0, 200);
+    if(!t || !store.mafia.caseId) return false;
+    var it = { from:"host", t:t, at:Date.now(), cid:"h" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) };
+    if(kind === "gang"){
+      var C = mChat(); C.push(it); if(C.length > 40) C.splice(0, C.length - 40);
+      persist(); mRenderNight(); mkGangSend();
+      return true;
+    }
+    var pl = mPlayer(pid);
+    if(!pl || pl.role !== "detective") return false;
+    var D = mDchat(), L = D[pl.id] || (D[pl.id] = []); L.push(it); if(L.length > 40) L.splice(0, L.length - 40);
+    persist(); mRenderNight();
+    if(pl.dev) mkView(pl.dev.pid, pl.dev.pk, null, true);
+    return true;
+  }
+  /* (v38) صوت من جوال: المقدّم يتحقق من كل شي (الجولة، النهار، التصويت مفتوح، حي، الهدف حي وغيره) */
+  function mkVote(pl, m){
+    var V = isObj(store.mafia.vote) ? store.mafia.vote : null;
+    if(!store.mafia.caseId || m.round !== store.mafia.round || mPhase() !== "day" || mVoteMode() !== "phone" || !V || !V.open || V.closed || m.n !== V.n || !mAlive(pl) || typeof m.t !== "string") return;
+    var t = "";
+    if(m.t !== ""){ var tp = mPlayer(m.t); if(!tp || !mAlive(tp) || tp.id === pl.id) return; t = tp.id; }
+    if(!isObj(V.ballots)) V.ballots = {};
+    if(V.ballots[pl.id] !== t){
+      var now = Date.now();
+      if(now - (MK.voteAt[pl.id] || 0) < 250) return;   /* أسرع من اللازم — جواله يعيد يرسله */
+      MK.voteAt[pl.id] = now;
+      V.ballots[pl.id] = t;
+      persist(); mRenderNight();
+    }
+    mkView(pl.dev.pid, pl.dev.pk, null, true);
   }
   /* جوالات ما اختارت اسمها للحين (تشوف قائمة الأسماء) */
   function mkPeer(pid, pk){
@@ -2204,12 +2298,14 @@
       if(m.k === "seen" && store.mafia.caseId && m.round === store.mafia.round){ pl.seen = m.round; mRenderPlayerGrid(); mkView(dev.pid, dev.pk); }
       else if(m.k === "pick") mkPick(pl, m);
       else if(m.k === "chat") mkChat(pl, m);
+      else if(m.k === "vote") mkVote(pl, m);
+      else if(m.k === "dchat") mkDchat(pl, m);
       persist();
     }).catch(function(){});
   }
   function mkPick(pl, m){
     var t = mPlayer(m.t);
-    if(!store.mafia.caseId || m.round !== store.mafia.round || m.night !== mNight() || !CHOICE_Q[pl.role] || !t || !mCanPick(pl, t)) return;
+    if(!store.mafia.caseId || m.round !== store.mafia.round || m.night !== mNight() || mPhase() !== "night" || !mAlive(pl) || !CHOICE_Q[pl.role] || !t || !mCanPick(pl, t)) return;   /* (v38) بالنهار أو من ميت: مرفوض */
     var P = mPicks(), cur = P[pl.id];
     if(!cur || cur.t !== t.id){
       P[pl.id] = { t:t.id, n:cur ? (cur.n | 0) + 1 : 1, at:Date.now() };
@@ -2290,85 +2386,319 @@
   document.getElementById("mQrOverlay").addEventListener("click", function(e){ if(e.target === e.currentTarget) mkBig(false); });
   document.addEventListener("keydown", function(e){ if(e.key === "Escape" && !document.getElementById("mQrOverlay").hidden) mkBig(false); });
 
-  /* 🌙 اختيارات الليلة عند المقدّم — مخفية عن الشاشة لين يضغط «اعرض» (لو الشاشة قدام اللاعبين) */
+  /* ============ (v38) 🌙☀️ لوحة الليل والنهار عند المقدّم ============
+     الشاشة تحسب النتيجة وتعرضها للمقدّم بس (بنفس مفتاح «اعرض/اخفِ»)، وما تعلن شي: لا toast ولا صوت ولا وميض. المقدّم يعلنها بصوته. */
+  var MN_LOCK = '<p class="mn-note">🔒 النتيجة مخفية — اضغط «👁️ اعرض» لما تكون الشاشة قدامك بس.</p>';
+  function mBtn(act, id, label, cls){ return '<button class="' + (cls || "btn-ghost btn-sm") + '" type="button" data-mn="' + act + '"' + (id == null ? "" : ' data-id="' + escapeHtml(id) + '"') + '>' + label + '</button>'; }
+  function mAlivePl(){ return store.mafia.players.filter(mAlive); }
+  function mCountHint(){
+    var al = mAlivePl(), m = al.filter(function(p){ return p.role === "mafia"; }).length, o = al.length - m;
+    if(!al.length || !store.mafia.players.some(function(p){ return p.role === "mafia"; })) return "";
+    return m === 0 ? "🏁 حسب العدد: فازت القرية (ما بقى مافيا)" : m >= o ? "🏁 حسب العدد: فازت المافيا" : "";
+  }
+  /* اختيارات الليل بوضع «اعرض» (للمقدّم بس): المافيا والطبيب والمحقق الأحياء، مين اختار مين، وشات العصابة */
+  function mNightGroups(){
+    var P = mPicks(), now = Date.now();
+    return [["mafia", "🔪", "المافيا"], ["doctor", "💉", "الطبيب"], ["detective", "🔍", "المحقق"]].map(function(g){
+      var who = store.mafia.players.filter(function(p){ return p.role === g[0] && mAlive(p); });
+      if(!who.length) return "";
+      var done = who.filter(function(p){ return P[p.id]; }).length, sum = "";
+      var rows = '<ul>' + who.map(function(p){
+        var q = P[p.id], t = q && mPlayer(q.t), x = "";
+        if(t && g[0] === "detective") x = t.role === "mafia" ? ' <em class="bad">🔪 من المافيا</em>' : ' <em class="ok">👤 مو مافيا</em>';
+        return '<li' + (MK.flash[p.id] && now - MK.flash[p.id] < 2500 ? ' class="chg"' : '') + '><b>' + escapeHtml(p.name) + '</b><span>'
+          + (t ? "← " + escapeHtml(t.name) + x + (q.n > 1 ? ' <i class="ed">✏️ عدّل</i>' : "") : '<span class="dim">⏳ ما اختار</span>') + '</span></li>';
+      }).join("") + '</ul>';
+      if(g[0] === "mafia" && who.length > 1 && done === who.length){
+        var ts = who.map(function(p){ return P[p.id].t; }), t0 = mPlayer(ts[0]);
+        sum = ts.every(function(x){ return x === ts[0]; }) ? '<p class="mn-sum ok">🎯 اتفقوا على ' + escapeHtml(t0 ? t0.name : "") + '</p>' : '<p class="mn-sum warn">⚠️ ما اتفقوا للحين</p>';
+      }
+      var chat = "", C = g[0] === "mafia" ? mChat() : [];
+      if(C.length) chat = '<div class="mn-chat">' + C.slice(-12).map(function(x){ var w = x.from === "host" ? null : mPlayer(x.from); return '<p><b>' + (x.from === "host" ? "المقدّم 🎙️" : escapeHtml(w ? w.name : "؟")) + ':</b>' + escapeHtml(x.t) + '</p>'; }).join("") + '</div>';
+      return '<div class="mn-g"><div class="mn-h"><span>' + g[1] + " " + g[2] + '</span><span class="mn-c">'
+        + (done === who.length ? (who.length > 1 ? "✅ اختاروا" : "✅ اختار") : "⏳ " + done + " من " + who.length) + '</span></div>' + rows + sum + chat + '</div>';
+    }).join("");
+  }
+  /* وضع «اخفِ» بالليل: سطر واحد محايد — بدون أدوار ولا أعداد. لو عرضنا كل دور وعدد اللي باقي فيه، الشاشة تكشف (بالتلميح) دور اللي طلع من اللعبة */
+  function mNightHidden(){
+    var P = mPicks(), left = store.mafia.players.some(function(p){ return CHOICE_Q[p.role] && mAlive(p) && !P[p.id]; });
+    return '<p class="mn-sum ' + (left ? 'warn">⏳ فيه أحد ما اختار للحين' : 'ok">✅ الكل اختار') + '</p>';
+  }
+  /* نتيجة الليلة اللي خلصت (للمقدّم بس) */
+  function mNightResult(){
+    var L = isObj(store.mafia.last) ? store.mafia.last : null, t = L && L.t ? mPlayer(L.t) : null, nm = t ? '<b>' + escapeHtml(t.name) + '</b>' : "";
+    if(L && L.kind === "kill" && t) return '<p class="mn-res bad">☠️ انقتل الليلة: ' + nm + (mDead()[t.id] ? ' ' + mBtn("revive", t.id, "↩️ رجّعه") : ' <i class="ed">↩️ رجع للعبة</i>') + '</p>';
+    if(L && L.kind === "saved" && t) return '<p class="mn-res ok">💉 الطبيب أنقذ ' + nm + ' — ما أحد مات</p>';
+    return '<p class="mn-res">🌙 ليلة هادية — ما أحد مات</p>';
+  }
+  function mTally(V){
+    var c = {}, abst = 0;
+    Object.keys(V.ballots).forEach(function(k){ var t = V.ballots[k]; if(!t) abst++; else if(mAlive(mPlayer(t))) c[t] = (c[t] || 0) + 1; });
+    var arr = Object.keys(c).map(function(id){ return { id:id, c:c[id] }; }).sort(function(a, b){ return b.c - a.c; });
+    return { list:arr, abst:abst, tie:arr.length > 1 && arr[0].c === arr[1].c };
+  }
+  function mDayHtml(show){
+    var V = mVoteObj(), mode = mVoteMode(), al = mAlivePl(), h = show ? mNightResult() : MN_LOCK;
+    var decided = V.out !== null && V.out !== undefined;
+    h += '<div class="mn-g"><div class="mn-h"><span>🗳️ التصويت</span><span class="mn-vm">'
+      + '<button class="btn-ghost btn-sm' + (mode === "talk" ? " on" : "") + '" type="button" data-mn="vm-talk"' + (V.open || decided ? " disabled" : "") + '>🗣️ وجهًا لوجه</button>'
+      + '<button class="btn-ghost btn-sm' + (mode === "phone" ? " on" : "") + '" type="button" data-mn="vm-phone"' + (V.open || decided ? " disabled" : "") + '>📱 من الجوالات</button></span></div>';
+    var outBtns = function(top){
+      return '<div class="mn-outs">' + al.map(function(p){ return mBtn("out", p.id, escapeHtml(p.name) + (top && top[p.id] ? " (" + top[p.id] + ")" : "")); }).join("")
+        + mBtn("out", "", "ما أحد انطرد") + '</div>';
+    };
+    if(decided){
+      var o = V.out ? mPlayer(V.out) : null;
+      h += !show ? MN_LOCK : o ? '<p class="mn-res bad">🚪 انطرد بالتصويت: <b>' + escapeHtml(o.name) + '</b> ' + (mDead()[o.id] ? mBtn("revive", o.id, "↩️ رجّعه") : '<i class="ed">↩️ رجع للعبة</i>') + '</p>'
+        : '<p class="mn-res">🤝 ما أحد انطرد</p>';
+    } else if(mode === "talk"){
+      /* وضع «اخفِ»: الأسماء (الأحياء بس) ما تطلع إلا بعد ما المقدّم يشوف نتيجة الليلة — وإلا الاسم الناقص من القائمة يعلن الضحية قبله. ونفس القاعدة لو ما أحد مات، عشان الفرق نفسه ما يكشف شي */
+      var L = isObj(store.mafia.last) ? store.mafia.last : null;
+      h += show || (L && L.seen) ? '<p class="mn-note">اضغط على اسم اللي انطرد</p>' + outBtns()
+        : '<p class="mn-note">👁️ شوف نتيجة الليلة أول — وبعدها تطلع أسماء التصويت هنا.</p>';
+    } else if(!V.open && !V.closed){
+      h += mBtn("vopen", null, "📱 افتح التصويت", "btn-primary btn-sm");
+    } else if(V.open){
+      var voted = al.filter(function(p){ return typeof V.ballots[p.id] === "string"; }).length;
+      h += '<p class="mn-sum ok">📱 صوّت ' + voted + ' من ' + al.length + '</p>';
+      if(show) h += '<ul>' + al.map(function(p){
+        var b = V.ballots[p.id], t = b ? mPlayer(b) : null;
+        return '<li><b>' + escapeHtml(p.name) + '</b><span>' + (typeof b !== "string" ? '<span class="dim">⏳ ما صوّت</span>' : t ? "← " + escapeHtml(t.name) : "ممتنع") + '</span></li>';
+      }).join("") + '</ul>';
+      h += mBtn("vclose", null, "🛑 أنهِ التصويت", "btn-primary btn-sm");
+    } else {
+      var T = mTally(V), top = {};
+      if(show){
+        T.list.forEach(function(x){ top[x.id] = x.c; });
+        h += '<ul>' + T.list.map(function(x){ var t = mPlayer(x.id); return '<li><b>' + escapeHtml(t ? t.name : "؟") + '</b><span>' + arN(x.c, "صوت واحد", "صوتين", "أصوات", "صوت") + '</span></li>'; }).join("")
+          + (T.abst ? '<li><b>ممتنع</b><span>' + T.abst + '</span></li>' : '') + '</ul>';
+        if(T.tie) h += '<p class="mn-sum warn">🤝 تعادل — أنت تقرر</p>';
+        else if(T.list.length) h += mBtn("out", T.list[0].id, "اطرد " + escapeHtml((mPlayer(T.list[0].id) || {}).name || ""), "btn-primary btn-sm");
+        h += '<div class="mn-outs">' + al.filter(function(p){ return T.list.length === 0 || T.tie || p.id !== T.list[0].id; })
+          .map(function(p){ return mBtn("out", p.id, escapeHtml(p.name) + (top[p.id] ? " (" + top[p.id] + ")" : "")); }).join("") + mBtn("out", "", "ما أحد انطرد") + '</div>';
+      } else h += MN_LOCK + outBtns();
+      h += '<div class="mn-outs mn-again">' + mBtn("vagain", null, "🔁 تصويت جديد") + '</div>';   /* انقفل بالغلط أو تعادل: يصوّتون من جديد */
+    }
+    return h + '</div>';
+  }
+  function mDeadHtml(){
+    var dd = mDead(), who = store.mafia.players.filter(function(p){ return dd[p.id]; });
+    if(!who.length) return "";
+    return '<div class="mn-g mn-dead"><div class="mn-h"><span>💀 طلعوا من اللعبة</span></div><ul>' + who.map(function(p){
+      return '<li><b>' + escapeHtml(p.name) + '</b><span>' + (dd[p.id].by === "vote" ? "🚪 بالتصويت" : "☠️ بالليل") + ' ' + mBtn("revive", p.id, "↩️ رجّعه") + '</span></li>';
+    }).join("") + '</ul></div>';
+  }
+  function mDetUnread(){
+    var n = 0, D = mDchat();
+    store.mafia.players.forEach(function(p){ if(p.role === "detective") n += Math.max(0, (D[p.id] || []).filter(function(x){ return x.from !== "host"; }).length - (MK.dSeen[p.id] | 0)); });
+    return n;
+  }
   function mRenderNight(){
     var box = document.getElementById("mNight");
     var on = !!store.mafia.caseId && store.mafia.players.some(function(p){ return CHOICE_Q[p.role]; });
     box.hidden = !on;
-    if(!on){ box.innerHTML = ""; document.getElementById("mChatOverlay").hidden = true; return; }
-    var P = mPicks(), show = !!store.mafia.showPicks, now = Date.now();
-    var body = [["mafia", "🔪", "المافيا"], ["doctor", "💉", "الطبيب"], ["detective", "🔍", "المحقق"]].map(function(g){
-      var who = store.mafia.players.filter(function(p){ return p.role === g[0]; });
-      if(!who.length) return "";
-      var done = who.filter(function(p){ return P[p.id]; }).length, sum = "", rows = "";
-      if(show){
-        rows = '<ul>' + who.map(function(p){
-          var q = P[p.id], t = q && mPlayer(q.t), x = "";
-          if(t && g[0] === "detective") x = t.role === "mafia" ? ' <em class="bad">🔪 من المافيا</em>' : ' <em class="ok">👤 مو مافيا</em>';
-          return '<li' + (MK.flash[p.id] && now - MK.flash[p.id] < 2500 ? ' class="chg"' : '') + '><b>' + escapeHtml(p.name) + '</b><span>'
-            + (t ? "← " + escapeHtml(t.name) + x + (q.n > 1 ? ' <i class="ed">✏️ عدّل</i>' : "") : '<span class="dim">⏳ ما اختار</span>') + '</span></li>';
-        }).join("") + '</ul>';
-        if(g[0] === "mafia" && who.length > 1 && done === who.length){
-          var ts = who.map(function(p){ return P[p.id].t; }), t0 = mPlayer(ts[0]);
-          sum = ts.every(function(x){ return x === ts[0]; }) ? '<p class="mn-sum ok">🎯 اتفقوا على ' + escapeHtml(t0 ? t0.name : "") + '</p>' : '<p class="mn-sum warn">⚠️ ما اتفقوا للحين</p>';
-        }
-      }
-      var chat = "", C = g[0] === "mafia" && who.length > 1 ? mChat() : [];
-      if(C.length) chat = show
-        ? '<div class="mn-chat">' + C.slice(-12).map(function(x){ var w = mPlayer(x.from); return '<p><b>' + escapeHtml(w ? w.name : "؟") + ':</b>' + escapeHtml(x.t) + '</p>'; }).join("") + '</div>'
-        : '<p class="mn-note">💬 ' + C.length + ' رسالة بشات العصابة</p>';
-      return '<div class="mn-g"><div class="mn-h"><span>' + g[1] + " " + g[2] + '</span><span class="mn-c">'
-        + (done === who.length ? (who.length > 1 ? "✅ اختاروا" : "✅ اختار") : "⏳ " + done + " من " + who.length) + '</span></div>' + rows + sum + chat + '</div>';
-    }).join("");
-    /* (v18) زر «💬 شات العصابة»: يبين عدد الرسائل والجديد بس — النص ما يطلع إلا لما تفتحه */
-    var CH = mChat(), gang = store.mafia.players.filter(function(p){ return p.role === "mafia"; }).length > 1;
+    if(!on){ box.innerHTML = ""; document.getElementById("mChatOverlay").hidden = true; mTieHide(); return; }
+    var show = !!store.mafia.showPicks, day = mPhase() === "day", CH = mChat();
+    var gang = store.mafia.players.some(function(p){ return p.role === "mafia"; }), dets = store.mafia.players.filter(function(p){ return p.role === "detective"; });
     if((MK.chatSeen | 0) > CH.length) MK.chatSeen = 0;   /* جولة جديدة = شات جديد */
-    if(!document.getElementById("mChatOverlay").hidden) MK.chatSeen = CH.length;   /* النافذة مفتوحة = شفتها */
-    var unread = CH.length - (MK.chatSeen | 0);
-    box.innerHTML = '<div class="mn-head"><b>🌙 اختيارات الليلة ' + mNight() + '</b>'
+    var open = !document.getElementById("mChatOverlay").hidden;
+    if(open && MK.cw.kind === "gang") MK.chatSeen = CH.length;   /* النافذة مفتوحة = شفتها */
+    if(open && MK.cw.kind === "det") MK.dSeen[MK.cw.det] = (mDchat()[MK.cw.det] || []).length;
+    var unread = CH.length - (MK.chatSeen | 0), dun = mDetUnread();
+    var hint = show ? mCountHint() : "";
+    box.innerHTML = '<div class="mn-head"><b>' + (day ? "☀️ النهار " : "🌙 الليلة ") + mNight() + '</b>'
       + (gang ? '<button class="btn-ghost btn-sm mn-chatbtn" type="button" data-mn="chat">💬 شات العصابة' + (CH.length ? ' <span class="mn-n">' + CH.length + '</span>' : '')
                 + (unread > 0 ? ' <i class="mn-new">' + unread + ' جديد</i>' : '') + '</button>' : '')
+      + (dets.length ? '<button class="btn-ghost btn-sm mn-chatbtn det" type="button" data-mn="dchat">🔎 شات المحقق' + (dun > 0 ? ' <i class="mn-new">' + dun + ' جديد</i>' : '') + '</button>' : '')
       + '<button class="btn-ghost btn-sm" type="button" data-mn="eye">' + (show ? "🙈 اخفِ" : "👁️ اعرض") + '</button>'
-      + '<button class="btn-ghost btn-sm" type="button" data-mn="night">🌙 ليلة جديدة</button></div>'
-      + (show ? "" : '<p class="mn-note">🔒 مخفية عن الشاشة — اضغط «👁️ اعرض» لما تكون الشاشة قدامك بس.</p>') + body;
+      + (day ? '<button class="btn-ghost btn-sm" type="button" data-mn="night">🌙 ابدأ الليل</button>' : '<button class="btn-primary btn-sm" type="button" data-mn="dawn">☀️ طلع الصباح</button>') + '</div>'
+      + (hint ? '<p class="mn-sum warn mn-hint">' + hint + '</p>' : '')
+      + (day ? mDayHtml(show) : show ? mNightGroups() : '<p class="mn-note">🔒 مخفية عن الشاشة — اضغط «👁️ اعرض» لما تكون الشاشة قدامك بس.</p>' + mNightHidden())
+      + (show ? mDeadHtml() : "");
     var mc = box.querySelector(".mn-chat"); if(mc) mc.scrollTop = mc.scrollHeight;   /* آخر رسالة تحت */
-    if(!document.getElementById("mChatOverlay").hidden) mkChatRender();
+    if(open) mkChatRender();
   }
-  /* ============ (v18) 💬 نافذة شات العصابة عند المقدّم: كل رسائل الجولة، وتتحدث لحالها ============ */
+
+  /* ---- حسم الليلة والنهار ---- */
+  function mAfterChange(){ persist(); mRenderNight(); mRenderPlayerGrid(); mkAll(); }
+  /* «☀️ طلع الصباح»: نحسب الضحية من اختيارات المافيا الأحياء؛ تعادل = المقدّم يقرر؛ الطبيب الحي لو اختار الضحية = أنقذه */
+  function mDawn(){
+    var P = mPicks(), cnt = {}, mafAlive = 0;
+    store.mafia.players.forEach(function(p){
+      if(p.role !== "mafia" || !mAlive(p)) return;
+      mafAlive++;
+      var q = P[p.id], t = q && mPlayer(q.t);
+      if(t && mAlive(t) && t.role !== "mafia") cnt[t.id] = (cnt[t.id] || 0) + 1;
+    });
+    var ids = Object.keys(cnt), max = 0;
+    ids.forEach(function(id){ if(cnt[id] > max) max = cnt[id]; });
+    var top = ids.filter(function(id){ return cnt[id] === max; });
+    if(top.length > 1){ mTieOpen(top, "tie"); return; }
+    /* فيه مافيا أحياء وما وصل منهم اختيار من الجوالات (جوال طافي، أو لاعب بطاقته بالواتساب وبلّغ المقدّم): المقدّم يحدد الضحية بنفسه.
+       القائمة كل الأحياء (مو «غير المافيا» بس) عشان القائمة نفسها ما تكشف مين المافيا */
+    if(!top.length && mafAlive){ mTieOpen(mAlivePl().map(function(p){ return p.id; }), "none"); return; }
+    mDawnFinish(top[0] || "");
+  }
+  function mDawnFinish(vid){
+    var P = mPicks(), n = mNight(), kind = "none";
+    if(vid && !mAlive(mPlayer(vid))) vid = "";
+    if(vid){
+      var saved = store.mafia.players.some(function(p){ return p.role === "doctor" && mAlive(p) && P[p.id] && P[p.id].t === vid; });
+      kind = saved ? "saved" : "kill";
+      if(!saved) mDead()[vid] = { by:"night", n:n, at:Date.now() };
+    }
+    store.mafia.last = { n:n, kind:kind, t:vid || null, seen:!!store.mafia.showPicks };   /* seen = المقدّم شاف النتيجة (وضع «اعرض») */
+    store.mafia.phase = "day";
+    store.mafia.vote = { n:n, open:false, ballots:{}, closed:false, out:null };
+    MK.flash = {};
+    mAfterChange();
+  }
+  function mTieOpen(ids, kind){
+    MK.tie = ids.slice(0);
+    document.getElementById("mTieTitle").textContent = kind === "none" ? "المافيا ما اختاروا من الجوالات — مين الضحية؟" : "المافيا ما اتفقوا — مين الضحية؟";
+    mTieRender();
+    document.getElementById("mTieOverlay").hidden = false;
+  }
+  /* الأسماء تتبع نفس مفتاح «👁️ اعرض»: لو الشاشة على الإخفاء ما تطلع أسماء اللي اختارتهم المافيا إلا لما المقدّم يضغط «اعرض» */
+  function mTieRender(){
+    var box = document.getElementById("mTieList");
+    box.classList.toggle("two", !!store.mafia.showPicks && (MK.tie || []).length > 4);   /* قائمة طويلة = عمودين */
+    box.innerHTML = store.mafia.showPicks
+      ? (MK.tie || []).map(function(id){ var p = mPlayer(id); return '<button class="btn-ghost btn-block" type="button" data-tie="' + escapeHtml(id) + '">' + escapeHtml(p ? p.name : "؟") + '</button>'; }).join("")
+        + '<button class="btn-ghost btn-block" type="button" data-tie="">ما أحد</button>'
+      : '<p class="mn-lock">🔒 الأسماء مخفية — اضغط «👁️ اعرض» لما تكون الشاشة قدامك بس.</p><button class="btn-primary btn-block" type="button" data-tieshow>👁️ اعرض</button>';
+  }
+  /* عناصر (v38) الجديدة بالصفحة: لو المتصفح معه index.html أقدم من هذا الملف (نسخة مخزّنة) ما تكون موجودة.
+     ما نطيّح الملف كله من أجلها (كان يوقف كل الألعاب) — نربطها لو موجودة، وتحديث الصفحة يجيبها */
+  function mOn(id, ev, fn){ var el = document.getElementById(id); if(el) el.addEventListener(ev, fn); }
+  function mTieHide(){ var o = document.getElementById("mTieOverlay"); if(o) o.hidden = true; }
+  mOn("mTieOverlay", "click", function(e){
+    if(e.target.closest("[data-tieshow]")){ store.mafia.showPicks = true; persist(); mTieRender(); mRenderNight(); mRenderPlayerGrid(); return; }
+    var b = e.target.closest("[data-tie]");
+    if(b){ mTieHide(); if(mPhase() === "night") mDawnFinish(b.getAttribute("data-tie")); return; }
+    if(e.target === e.currentTarget || e.target.closest("#mTieClose")) mTieHide();
+  });
+  function mStartNight(){
+    store.mafia.night = mNight() + 1; store.mafia.picks = {}; MK.flash = {};
+    store.mafia.phase = "night"; store.mafia.vote = null;   /* last يبقى لين الصباح الجاي */
+    mAfterChange();
+  }
+  function mDecide(id){
+    var V = mVoteObj(), p = id ? mPlayer(id) : null;
+    if(V.out !== null && V.out !== undefined) return;   /* طرد واحد بالنهار بالكثير */
+    if(id && (!p || !mAlive(p))) return;
+    V.out = id || "";
+    if(p) mDead()[p.id] = { by:"vote", n:mNight(), at:Date.now() };
+    mAfterChange();
+  }
+  function mRevive(id){
+    var p = mPlayer(id), dd = mDead();
+    if(!p || !dd[id]) return;
+    delete dd[id];
+    var V = isObj(store.mafia.vote) ? store.mafia.vote : null;
+    if(V && V.out === id) V.out = null;   /* يقدر يقرر من جديد */
+    persist(); mRenderNight(); mRenderPlayerGrid(); mkAll();
+    if(p.dev) mkView(p.dev.pid, p.dev.pk, null, true);   /* جواله يرجع للعبة فورًا */
+  }
+
+  /* ============ (v18) 💬 نافذة الشات عند المقدّم: شات العصابة (يكتب فيه المقدّم) وشات المحقق (v38) ============ */
+  function mcwDets(){ return store.mafia.players.filter(function(p){ return p.role === "detective"; }); }
   function mkChatRender(){
-    var C = mChat(), gang = store.mafia.players.filter(function(p){ return p.role === "mafia"; });
-    MK.chatSeen = C.length;
-    document.getElementById("mcwSub").textContent = (store.mafia.caseId ? "الجولة " + (store.mafia.round | 0) + " · " : "")
-      + (gang.length ? "العصابة: " + gang.map(function(p){ return p.name; }).join("، ") : "ما فيه مافيا بهالجولة") + " · " + arN(C.length, "رسالة", "رسالتين", "رسائل", "رسالة");
+    var det = MK.cw.kind === "det", C, tg = null, sub, ch = "";
+    document.getElementById("mcwTitle").textContent = det ? "🔎 شات المحقق" : "💬 شات العصابة";
+    var tabs = document.getElementById("mcwTabs"), ds = mcwDets();
+    if(det){
+      if(!ds.some(function(p){ return p.id === MK.cw.det; })) MK.cw.det = ds.length ? ds[0].id : "";
+      tg = mPlayer(MK.cw.det);
+      C = tg ? (mDchat()[tg.id] || []) : [];
+      MK.dSeen[MK.cw.det] = C.length;
+      sub = tg ? "بينك وبين " + tg.name + (mAlive(tg) ? "" : " 💀") : "";
+      var q = tg && mPicks()[tg.id], t = q && mPlayer(q.t);
+      ch = t ? 'اختار يحقق مع: <b>' + escapeHtml(t.name) + '</b> — ' + (t.role === "mafia" ? '<em class="bad">🔪 من المافيا</em>' : '<em class="ok">👤 مو مافيا</em>') : '<span class="dim">ما اختار للحين</span>';
+    } else {
+      var gang = store.mafia.players.filter(function(p){ return p.role === "mafia"; });
+      C = mChat(); MK.chatSeen = C.length;
+      sub = (store.mafia.caseId ? "الجولة " + (store.mafia.round | 0) + " · " : "")
+        + (gang.length ? "العصابة: " + gang.map(function(p){ return p.name; }).join("، ") : "ما فيه مافيا بهالجولة") + " · " + arN(C.length, "رسالة", "رسالتين", "رسائل", "رسالة");
+    }
+    tabs.hidden = !(det && ds.length > 1);
+    tabs.innerHTML = det && ds.length > 1 ? ds.map(function(p){ return '<button type="button" class="btn-ghost btn-sm' + (p.id === MK.cw.det ? " on" : "") + '" data-cwdet="' + p.id + '">' + escapeHtml(p.name) + (mAlive(p) ? "" : " 💀") + '</button>'; }).join("") : "";
+    document.getElementById("mcwSub").textContent = sub;
+    var cl = document.getElementById("mcwChoice"); cl.hidden = !det || !tg; cl.innerHTML = ch;
     var list = document.getElementById("mcwList");
     list.innerHTML = C.length ? C.map(function(x){
-      var w = mPlayer(x.from), t = new Date(x.at || 0);
-      return '<div class="mcw-m"><div class="mcw-h"><b>' + escapeHtml(w ? w.name : "؟") + '</b><span class="mcw-t">'
+      var host = x.from === "host", w = host ? null : mPlayer(x.from), t = new Date(x.at || 0);
+      return '<div class="mcw-m' + (host ? ' host' : '') + '"><div class="mcw-h"><b>' + (host ? "المقدّم 🎙️" : escapeHtml(w ? w.name : "؟")) + '</b><span class="mcw-t">'
         + (isNaN(t.getTime()) ? "" : t.toLocaleTimeString("en-GB", { hour:"2-digit", minute:"2-digit" })) + '</span></div><p>' + escapeHtml(x.t) + '</p></div>';
-    }).join("") : '<p class="mcw-empty">ما فيه رسائل للحين — أول ما يكتبون تطلع هنا.</p>';
+    }).join("") : '<p class="mcw-empty">ما فيه رسائل للحين — ' + (det ? 'أول ما يسأل تطلع هنا.' : 'أول ما يكتبون تطلع هنا.') + '</p>';
     list.scrollTop = list.scrollHeight;
+    var inp = document.getElementById("mcwIn"), dead = det && (!tg || !mAlive(tg));
+    inp.placeholder = det ? "اكتب للمحقق…" : "اكتب للعصابة…"; inp.disabled = dead; document.getElementById("mcwSend").disabled = dead;
+    document.getElementById("mcwNote").textContent = det ? "بينك وبين المحقق بس. جواله ما يعرض النتيجة لحاله — أنت ترد عليه." : "يشوفه بس اللي بالعصابة، وأنت. ويتحدث لحاله أول ما تجي رسالة.";
   }
-  function mkChatOpen(open){
+  function mkChatOpen(open, kind, det){
     var ov = document.getElementById("mChatOverlay");
+    if(open){ MK.cw = { kind:kind || "gang", det:det || (MK.cw && MK.cw.det) || "" }; }
     ov.hidden = !open;
     if(open) mkChatRender();
     mRenderNight();   /* يشيل علامة «جديد» */
   }
   document.getElementById("mcwClose").addEventListener("click", function(){ mkChatOpen(false); });
   document.getElementById("mChatOverlay").addEventListener("click", function(e){ if(e.target === e.currentTarget) mkChatOpen(false); });
-  document.addEventListener("keydown", function(e){ if(e.key === "Escape" && !document.getElementById("mChatOverlay").hidden) mkChatOpen(false); });
+  mOn("mcwTabs", "click", function(e){
+    var b = e.target.closest("[data-cwdet]"); if(!b) return;
+    MK.cw.det = b.getAttribute("data-cwdet"); mkChatRender(); mRenderNight();
+  });
+  mOn("mcwForm", "submit", function(e){
+    e.preventDefault();
+    var inp = document.getElementById("mcwIn");
+    if(mHostSay(MK.cw.kind === "det" ? "det" : "gang", MK.cw.det, inp.value)) inp.value = "";
+  });
+  document.addEventListener("keydown", function(e){
+    if(e.key !== "Escape") return;
+    if(!document.getElementById("mChatOverlay").hidden) mkChatOpen(false);
+    mTieHide();
+  });
   document.getElementById("mNight").addEventListener("click", function(e){
-    var b = e.target.closest("[data-mn]"); if(!b) return;
-    if(b.getAttribute("data-mn") === "chat"){ mkChatOpen(true); return; }
-    if(b.getAttribute("data-mn") === "eye"){ store.mafia.showPicks = !store.mafia.showPicks; persist(); mRenderNight(); return; }
-    ask("نبدأ ليلة جديدة؟", "اختيارات الليلة " + mNight() + " تنمسح، والمافيا والطبيب والمحقق يختارون من جديد.", "🌙 ليلة جديدة").then(function(ok){
-      if(!ok) return;
-      store.mafia.night = mNight() + 1; store.mafia.picks = {}; MK.flash = {};
-      persist(); mRenderNight(); mkAll();
-    });
+    var b = e.target.closest("[data-mn]"); if(!b || b.disabled) return;
+    var a = b.getAttribute("data-mn"), id = b.getAttribute("data-id");
+    if(a === "chat"){ mkChatOpen(true, "gang"); return; }
+    if(a === "dchat"){ mkChatOpen(true, "det"); return; }
+    if(a === "eye"){
+      store.mafia.showPicks = !store.mafia.showPicks;
+      if(store.mafia.showPicks && mPhase() === "day" && isObj(store.mafia.last)) store.mafia.last.seen = true;
+      persist(); mRenderNight(); mRenderPlayerGrid(); return;
+    }
+    if(a === "revive"){ mRevive(id); return; }
+    if(a === "out"){ mDecide(id); return; }
+    if(a === "vm-talk" || a === "vm-phone"){ store.mafia.voteMode = a === "vm-phone" ? "phone" : "talk"; persist(); mRenderNight(); mkAll(); return; }
+    if(a === "vopen"){ var V = mVoteObj(); V.open = true; V.closed = false; V.ballots = {}; V.n = mNight(); mAfterChange(); return; }
+    if(a === "vclose"){ var W = mVoteObj(); W.open = false; W.closed = true; mAfterChange(); return; }
+    if(a === "vagain"){
+      ask("تصويت جديد؟", "ينمسح التصويت الحالي ويصوّتون من جديد.", "🔁 تصويت جديد").then(function(ok){
+        var X = isObj(store.mafia.vote) ? store.mafia.vote : null;
+        if(!ok || mPhase() !== "day" || mVoteMode() !== "phone" || !X || !X.closed || (X.out !== null && X.out !== undefined)) return;
+        X.open = true; X.closed = false; X.ballots = {}; X.n = mNight(); mAfterChange();
+      });
+      return;
+    }
+    if(a === "dawn"){
+      var P = mPicks(), miss = store.mafia.players.filter(function(p){ return CHOICE_Q[p.role] && mAlive(p) && !P[p.id]; }).length;
+      if(!miss){ mDawn(); return; }
+      /* وضع «اخفِ»: بدون عدد (العدد يلمّح كم واحد باقي له دور) */
+      ask("نطلع الصباح؟", !store.mafia.showPicks ? "فيه أحد ما اختار للحين." : miss === 1 ? "فيه لاعب ما اختار للحين." : "فيه " + miss + " لاعبين ما اختاروا للحين.", "☀️ طلع الصباح").then(function(ok){ if(ok && mPhase() === "night") mDawn(); });
+      return;
+    }
+    if(a === "night"){
+      var V2 = isObj(store.mafia.vote) ? store.mafia.vote : null;
+      if(V2 && (V2.out === null || V2.out === undefined)){
+        ask("نبدأ الليل؟", "ما حسمت مين انطرد بهالنهار.", "🌙 ابدأ الليل").then(function(ok){ if(ok && mPhase() === "day") mStartNight(); });
+      } else mStartNight();
+    }
   });
 
   function mOnlineRender(){
+    moRoundRender();
     var a = document.getElementById("mafiaRejoin"), last = null;
     try{ last = JSON.parse(localStorage.getItem("sahra-mafia-last") || "null"); }catch(e){}
     var ok = !!(last && /^[A-Z2-9]{6}$/.test(last.code || "") && Date.now() - (+last.at || 0) < 12 * 3600 * 1000);
@@ -2377,7 +2707,6 @@
     if(ok){ a.href = "mafia.html?r=" + last.code; document.getElementById("mafiaRejoinCode").textContent = last.code; }
   }
   function mRender(){
-    mOnlineRender();
     var active = !!store.mafia.caseId;
     mEls.mafiaIntake.hidden = active;
     mEls.mafiaActive.hidden = !active;
@@ -5836,7 +6165,7 @@
   function planActive(){ var P = store.plan; return !!P && !!P.started && !P.finished && P.cur < P.steps.length; }
   function planStep(){ return planActive() ? store.plan.steps[store.plan.cur] : null; }
   function planStepFor(g){ var s = planStep(); return s && s.g === g && s.status === "todo" ? s : null; }
-  function planGames(){ return GAME_ORDER.filter(function(g){ return g !== "rope" && (ACCT.admin || HIDDEN_GAMES.indexOf(g) === -1); }); }
+  function planGames(){ return GAME_ORDER.filter(function(g){ return g !== "rope" && g !== "mafia_online" && (ACCT.admin || HIDDEN_GAMES.indexOf(g) === -1); }); }
   function planTotal(P){ return (P.steps || []).reduce(function(a, s){ return a + (s.status === "skip" ? 0 : (s.est | 0)); }, 0); }
   function scoresNow(){ var o = {}; store.teams.forEach(function(t){ o[t.id] = t.score; }); return o; }
   function stepDesc(s){ return s.g === "mafia" ? roundDesc("mafia") : roundDesc(s.g, s.size); }
@@ -6547,6 +6876,7 @@
       case "charades": return c.charades ? arN(c.charades, "عنوان واحد", "عنوانين", "عناوين", "عنوان") : "";
       case "million": return c.million ? arN(c.million, "سؤال واحد", "سؤالين", "أسئلة", "سؤال") + " بثلاث صعوبات" : "";
       case "mafia": return "من 4 لاعبين وفوق";
+      case "mafia_online": return "من 4 لين 12 لاعب، كل واحد بجواله";
       case "rope": return c.rope ? arN(c.rope, "مرحلة وحدة", "مرحلتين", "مراحل", "مرحلة") + " — كل وحدة مختلفة" : "";
     }
     return "";
@@ -7312,7 +7642,7 @@
     try{ sharedSb.from("play_events").insert({ game: game }).then(function(){}, function(){}); }catch(e){}
   }
   function applyHiddenGames(){
-    document.querySelectorAll(".nav-pills [data-view], .mode-card[data-view]").forEach(function(el){
+    document.querySelectorAll(".nav-pills [data-view], .mode-card[data-view], .mo-cross[data-view]").forEach(function(el){
       el.classList.toggle("gh-hidden", !ACCT.admin && HIDDEN_GAMES.indexOf(el.getAttribute("data-view")) !== -1);
     });
     fitTopbar();

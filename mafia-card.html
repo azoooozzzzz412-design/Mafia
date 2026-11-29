@@ -95,6 +95,19 @@
   .cform input:focus{ outline:none; border-color:var(--mafia); }
   .cform button{ min-height:46px; padding:0 16px; border-radius:12px; border:0; background:linear-gradient(180deg, #ef4444, #b91c1c); color:#fff; font-weight:800; }
   .cnote{ font-size:.74rem; color:var(--tx-3); margin-top:6px; text-align:center; }
+  /* (v38) ليل/نهار: سطر الحالة، ورقة التصويت، شاشة «طلعت من اللعبة»، وشات المقدّم */
+  .phase{ margin-top:16px; padding:12px 14px; border-radius:14px; text-align:center; font-weight:700; font-size:.95rem; line-height:1.7; background:var(--glass); border:1px solid var(--line-2); }
+  .phase.day{ border-color:color-mix(in srgb, var(--gold) 45%, transparent); background:color-mix(in srgb, var(--gold) 10%, transparent); }
+  .opt.wide{ grid-column:1 / -1; min-height:44px; color:var(--tx-2); }
+  /* ورقة التصويت بلون محايد دايمًا (مو لون الدور): نظرة على الجوال وقت التصويت ما تكشف دور صاحبه */
+  .choose.vote .opt.on{ border-color:var(--gold); background:color-mix(in srgb, var(--gold) 22%, transparent); box-shadow:0 0 0 2px color-mix(in srgb, var(--gold) 38%, transparent); }
+  .sdyn{ padding:0 2px; }
+  .msgs .m.host{ background:var(--v-soft); border:1px solid var(--v-line); }
+  .msgs .m.host b{ color:var(--v-hi); }
+  .deadc{ text-align:center; padding:30px 18px; border-radius:var(--r-xl); border:1px solid var(--line-2); background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(15,14,24,.9)); }
+  .deadc .big{ font-size:3.2rem; margin-bottom:10px; filter:grayscale(.2); }
+  .deadc h2{ font-family:var(--f-display); font-weight:800; font-size:1.3rem; }
+  .deadc p{ color:var(--tx-2); font-size:.92rem; line-height:1.8; margin-top:6px; }
 </style>
 </head>
 <body>
@@ -171,7 +184,8 @@ document.addEventListener("DOMContentLoaded", function(){
   /* الحالة: الشاشة هي الحكم — هنا نعرض آخر «عرض» وصلنا منها، ونرسل الاسم والاختيار */
   var S = { conn:"connecting", connSince:Date.now(), view:null, viewAt:0, hostAt:0, hiAt:0, claiming:null, confirm:null,
             why:null, whyName:"", reveal:false, cardKey:"", seenAt:0, pending:null, okHk:"", key:null, keyHk:"", html:"",
-            chatPend:[], msgs:null };   /* chatPend = رسايل انرسلت وتنتظر تأكيد الشاشة */
+            chatPend:[], msgs:null,   /* chatPend = رسايل انرسلت وتنتظر تأكيد الشاشة */
+            vpend:null, dPend:[], dmsgs:null };   /* (v38) vpend = صوتي اللي ما تأكد · dPend = رسايلي للمقدّم اللي ما تأكدت */
   var client = null, ch = null;
 
   /* مفتاح الشاشة: نتأكد إن بصمته نفس اللي بالباركود، وبعدها نطلع المفتاح المشترك */
@@ -274,10 +288,15 @@ document.addEventListener("DOMContentLoaded", function(){
     var c = v.card;
     if(c && typeof c === "object" && ROLES[c.role]){
       o.card = { caseId:str(c.caseId, 12), round:c.round | 0, night:Math.max(1, c.night | 0), role:c.role, label:str(c.label, 20), icon:str(c.icon, 4),
-                 body:str(c.body, 900), team:str(c.team, 400), ask:str(c.ask, 80), pick:idOk(c.pick) ? c.pick : null, opts:null, mates:[] };
+                 body:str(c.body, 900), team:str(c.team, 400), ask:str(c.ask, 80), pick:idOk(c.pick) ? c.pick : null, opts:null, mates:[],
+                 phase:c.phase === "day" ? "day" : c.phase === "night" ? "night" : "",   /* (v38) شاشة قديمة ما ترسل الطور = نتصرف كأنه ليل */
+                 dead:c.dead === true, vote:null, dchat:null };
+      if(c.vote && typeof c.vote === "object") o.card.vote = { open:c.vote.open === true, pick:c.vote.pick === "" ? "" : idOk(c.vote.pick) ? c.vote.pick : null,
+        opts:Array.isArray(c.vote.opts) ? c.vote.opts.slice(0, 40).filter(function(x){ return x && idOk(x.id); }).map(function(x){ return { id:x.id, n:str(x.n, 24) }; }) : [] };
+      if(Array.isArray(c.dchat)) o.card.dchat = c.dchat.slice(-40).map(function(x){ return { me:!!(x && x.me), t:str(x && x.t, 200), cid:str(x && x.cid, 24) }; }).filter(function(x){ return x.t; });
       if(Array.isArray(c.opts)) o.card.opts = c.opts.slice(0, 40).filter(function(x){ return x && idOk(x.id); }).map(function(x){ return { id:x.id, n:str(x.n, 24) }; });
       if(Array.isArray(c.mates)) o.card.mates = c.mates.slice(0, 12).map(function(x){ return { n:str(x && x.n, 24), t:str(x && x.t, 24) }; });
-      o.card.chat = Array.isArray(c.chat) ? c.chat.slice(-40).map(function(x){ return { n:str(x && x.n, 24), me:!!(x && x.me), t:str(x && x.t, 200), cid:str(x && x.cid, 24) }; })
+      o.card.chat = Array.isArray(c.chat) ? c.chat.slice(-40).map(function(x){ return { n:str(x && x.n, 24), me:!!(x && x.me), host:!!(x && x.host), t:str(x && x.t, 200), cid:str(x && x.cid, 24) }; })
         .filter(function(x){ return x.t; }) : null;
     }
     return o;
@@ -297,14 +316,20 @@ document.addEventListener("DOMContentLoaded", function(){
     saveRec();
     var c = v.card, key = c ? [c.caseId, c.round, c.role].join("|") : "";
     if(key !== S.cardKey){
-      S.cardKey = key; S.reveal = false; S.pending = null; S.chatPend = [];
+      S.cardKey = key; S.reveal = false; S.pending = null; S.chatPend = []; S.vpend = null; S.dPend = [];
       if(c){ try{ new Image().src = ART[c.role]; }catch(e){} }   /* نجهّز الصورة عشان تطلع على طول لما يضغط */
       if(c && prev) buzz();   /* بطاقة جديدة */
     }
-    if(c && S.pending && (c.pick === S.pending.t || c.night !== S.pending.night)) S.pending = null;
+    if(c && S.pending && (c.pick === S.pending.t || c.night !== S.pending.night || c.phase === "day" || c.dead)) S.pending = null;   /* (v38) نهار أو طلع من اللعبة: الاختيار ما عاد يُقبل */
+    if(c && S.vpend && (!c.vote || !c.vote.open || c.vote.pick === S.vpend.t || c.night !== S.vpend.n || c.dead)) S.vpend = null;   /* صوتي وصل (أو التصويت انقفل) */
+    if(c && c.dead) S.reveal = false;   /* طلع من اللعبة: لو رجّعه المقدّم ترجع بطاقته مقفلة — جواله يمكن محطوط على الطاولة ووجهه فوق */
     if(c && c.chat && S.chatPend.length){   /* رسايلي اللي وصلت للشاشة ما عادت «⏳» */
       var got = {}; c.chat.forEach(function(x){ if(x.cid) got[x.cid] = 1; });
       S.chatPend = S.chatPend.filter(function(p){ return !got[p.cid]; });
+    }
+    if(c && S.dPend.length){   /* (v38) نفس الشي لشات المقدّم */
+      var gd = {}; (c.dchat || []).forEach(function(x){ if(x.cid) gd[x.cid] = 1; });
+      S.dPend = S.dPend.filter(function(p){ return !gd[p.cid] && c.dchat && !c.dead; });
     }
     seenCheck();
     render();
@@ -342,6 +367,25 @@ document.addEventListener("DOMContentLoaded", function(){
       + (c.mates.length ? '<div class="mates">' + c.mates.map(function(m){ return '<span>' + esc(m.n) + ': ' + (m.t ? "🎯 " + esc(m.t) : "⏳ ما اختار") + '</span>'; }).join("") + '</div>' : '')
       + '</div>';
   }
+  /* (v38) ورقة التصويت بالنهار: كل لاعب حي غيري + «ممتنع» — وتتغيّر لين المقدّم ينهي التصويت */
+  function voteHtml(c){
+    var vt = c.vote, picked = S.vpend ? S.vpend.t : vt.pick;
+    if(!vt.open) return '<div class="choose vote"><p class="ack">🛑 انقفل التصويت — المقدّم يعلن النتيجة.</p></div>';
+    return '<div class="choose vote"><h3>🗳️ مين تطردون؟<small>النهار ' + c.night + '</small></h3><div class="opts">'
+      + vt.opts.map(function(o){ return '<button type="button" class="opt' + (o.id === picked ? ' on' : '') + '" data-vote="' + esc(o.id) + '">' + esc(o.n) + '</button>'; }).join("")
+      + '<button type="button" class="opt wide' + (picked === "" ? ' on' : '') + '" data-vote="">ممتنع</button>'
+      + '</div><p class="ack">' + (S.vpend ? "⏳ يوصل للمقدّم…" : vt.pick !== null ? "✅ وصل صوتك — تقدر تغيّره لين ينقفل التصويت." : "اختر من القائمة") + '</p></div>';
+  }
+  /* الجزء المتغيّر من البطاقة: اختيار الليل · نص النهار + التصويت · سطر الانتظار للمواطن */
+  function dynHtml(c){
+    if(c.dead) return "";
+    if(c.phase === "day") return '<div class="phase day">☀️ النهار — تناقشوا وصوّتوا.</div>' + (c.vote ? voteHtml(c) : "");
+    if(c.opts) return choiceHtml(c);
+    return c.phase === "night" ? '<div class="phase">🌙 الليل — غمّض عيونك وانتظر الصباح.</div>' : "";
+  }
+  function deadHtml(){
+    return '<div class="deadc"><div class="big">💀</div><h2>طلعت من اللعبة</h2><p>تابع بصمت، ولا تكشف دورك.</p></div>';
+  }
   /* البطاقة: صورة الدور + نصه. الاختيار (يتغيّر كثير) ينرسم لحاله بـ #cdyn عشان الصورة ما تعيد تتحمّل وتنقلب مع كل ضغطة */
   function cardHtml(c, name){
     return '<article class="card" style="--rc:' + ROLES[c.role] + '">'
@@ -354,14 +398,23 @@ document.addEventListener("DOMContentLoaded", function(){
       + '<div id="cdyn"></div>'
       + (c.chat ? '<div class="chat"><h3>💬 شات العصابة</h3><div class="msgs" id="cmsgs"></div>'
         + '<form class="cform" id="cform" autocomplete="off"><input id="cin" maxlength="200" placeholder="اكتب لزملائك…" enterkeyhint="send" aria-label="رسالة للعصابة"><button type="submit">إرسال</button></form>'
-        + '<p class="cnote">يشوفها بس اللي معك بالعصابة (والمقدّم).</p></div>' : '')
+        + '<p class="cnote">يشوفها بس اللي معك بالعصابة والمقدّم.</p></div>' : '')
+      + (c.dchat ? '<div class="chat"><h3>💬 شات مع المقدّم</h3><div class="msgs" id="dmsgs"></div>'
+        + '<form class="cform" id="dform" autocomplete="off"><input id="din" maxlength="200" placeholder="اسأل المقدّم…" enterkeyhint="send" aria-label="رسالة للمقدّم"><button type="submit">إرسال</button></form>'
+        + '<p class="cnote">يشوفه بس أنت والمقدّم.</p></div>' : '')
       + '<button class="hide" type="button" data-hide>🙈 اخفِ البطاقة</button></article>';
   }
   /* رسايل الشات (تنرسم لحالها عشان اللي تكتبه بالخانة ما ينمسح لما توصل رسالة) */
   function msgsHtml(c){
-    var h = c.chat.map(function(x){ return '<p class="m' + (x.me ? ' me' : '') + '"><b>' + (x.me ? "أنت" : esc(x.n)) + '</b>' + esc(x.t) + '</p>'; }).join("")
+    var h = c.chat.map(function(x){ return '<p class="m' + (x.me ? ' me' : x.host ? ' host' : '') + '"><b>' + (x.me ? "أنت" : x.host ? "المقدّم 🎙️" : esc(x.n)) + '</b>' + esc(x.t) + '</p>'; }).join("")
       + S.chatPend.map(function(p){ return '<p class="m me pend"><b>أنت ⏳</b>' + esc(p.t) + '</p>'; }).join("");
     return h || '<p class="mempty">ما فيه رسائل للحين — نسّقوا هنا بصمت 🤫</p>';
+  }
+  /* رسايل شات المقدّم (المحقق): رسالة المقدّم بلون مختلف */
+  function dmsgsHtml(c){
+    var h = c.dchat.map(function(x){ return '<p class="m' + (x.me ? ' me' : ' host') + '"><b>' + (x.me ? "أنت" : "المقدّم 🎙️") + '</b>' + esc(x.t) + '</p>'; }).join("")
+      + S.dPend.map(function(p){ return '<p class="m me pend"><b>أنت ⏳</b>' + esc(p.t) + '</p>'; }).join("");
+    return h || '<p class="mempty">اختر لاعب من القائمة، أو اسأل المقدّم هنا — هو يرد عليك بالنتيجة.</p>';
   }
   function render(){
     var on = S.conn === "on", hostGone = on && S.view && Date.now() - S.hostAt > 30000;
@@ -371,13 +424,26 @@ document.addEventListener("DOMContentLoaded", function(){
     if(!v) h = msgBox("⏳", on ? "ننتظر شاشة المقدّم…" : "نتصل بالطاولة…", on && Date.now() - S.connSince > 8000 ? "تأكد إن صفحة «المافيا» مفتوحة عند المقدّم." : "");
     else if(!v.me) h = pickerHtml(v);
     else if(!v.card) h = msgBox("🕯️", "أهلًا " + v.name + " 👋", v.live ? "ننتظر بطاقتك…" : "ننتظر المقدّم يوزّع الأدوار. بطاقتك تطلع هنا لحالها، وكل جولة تتحدث.") + notMe(v.name);
+    else if(v.card.dead) h = deadHtml();   /* (v38) طلع من اللعبة: ما نعرض دور ولا قوائم ولا شات */
     else if(!S.reveal){
       h = '<div class="sealed"><div class="seal-ic">📩</div><h2>بطاقتك جاهزة</h2><p class="sub" dir="ltr">' + esc(v.card.caseId) + ' · R' + v.card.round + '</p>'
-        + '<button class="reveal" type="button" data-reveal>👁️ اضغط عشان تشوف دورك</button><p class="hint">🤫 تأكد ما أحد يشوف شاشتك</p></div>' + notMe(v.name);
-    } else { h = cardHtml(v.card, v.name); dyn = v.card.opts ? choiceHtml(v.card) : ""; }
-    if(h !== S.html){ S.html = h; S.dyn = null; S.msgs = null; els.stage.innerHTML = h; }
+        + '<button class="reveal" type="button" data-reveal>👁️ اضغط عشان تشوف دورك</button><p class="hint">🤫 تأكد ما أحد يشوف شاشتك</p></div>'
+        + '<div class="sdyn" id="cdyn"></div>' + notMe(v.name);
+      /* (v38) البطاقة مقفلة: سطر النهار وورقة التصويت يطلعون هنا بعد، عشان اللاعب يصوّت بدون ما يفتح بطاقة دوره قدام الطاولة */
+      dyn = v.card.phase === "day" ? dynHtml(v.card) : "";
+    } else { h = cardHtml(v.card, v.name); dyn = dynHtml(v.card); }
+    if(h !== S.html){ S.html = h; S.dyn = null; S.msgs = null; S.dmsgs = null; els.stage.innerHTML = h; }
     var box = dyn !== null && $("cdyn");
     if(box && dyn !== S.dyn){ S.dyn = dyn; box.innerHTML = dyn; }
+    var db = $("dmsgs");
+    if(db && v && v.card && v.card.dchat){
+      var dh = dmsgsHtml(v.card);
+      if(dh !== S.dmsgs){
+        var dEnd = S.dmsgs === null || db.scrollHeight - db.scrollTop - db.clientHeight < 60;
+        S.dmsgs = dh; db.innerHTML = dh;
+        if(dEnd) db.scrollTop = db.scrollHeight;
+      }
+    }
     var mb = $("cmsgs");
     if(mb && v && v.card && v.card.chat){
       var mh = msgsHtml(v.card);
@@ -390,6 +456,17 @@ document.addEventListener("DOMContentLoaded", function(){
   }
   /* إرسال رسالة للعصابة */
   els.stage.addEventListener("submit", function(e){
+    if(e.target.id === "dform"){   /* (v38) رسالة للمقدّم (المحقق) */
+      e.preventDefault();
+      var di = $("din"), dv = S.view, dt = String(di.value || "").replace(/\s+/g, " ").trim().slice(0, 200);
+      if(!dt || !dv || !dv.card || !dv.card.dchat || S.dPend.length >= 5) return;
+      var dp = { cid:"d" + b64(crypto.getRandomValues(new Uint8Array(6))), t:dt, round:dv.card.round, at:Date.now() };
+      S.dPend.push(dp); di.value = "";
+      sendSecret({ k:"dchat", round:dp.round, t:dp.t, cid:dp.cid });
+      render();
+      var dm = $("dmsgs"); if(dm) dm.scrollTop = dm.scrollHeight;
+      return;
+    }
     if(e.target.id !== "cform") return;
     e.preventDefault();
     var inp = $("cin"), v = S.view, t = String(inp.value || "").replace(/\s+/g, " ").trim().slice(0, 200);
@@ -409,6 +486,15 @@ document.addEventListener("DOMContentLoaded", function(){
     if(b.hasAttribute("data-yes") && S.confirm){ S.claiming = S.confirm; S.confirm = null; S.why = null; hi(); render(); return; }
     if(b.hasAttribute("data-reveal") && v && v.card){ S.reveal = true; S.seenAt = 0; seenCheck(); render(); return; }
     if(b.hasAttribute("data-hide")){ S.reveal = false; render(); return; }
+    if(b.hasAttribute("data-vote") && v && v.card && v.card.vote && v.card.vote.open){   /* (v38) التصويت بالنهار */
+      var vt = b.getAttribute("data-vote");
+      if(S.vpend ? S.vpend.t === vt : v.card.vote.pick === vt) return;
+      S.vpend = { t:vt, n:v.card.night, at:Date.now() };
+      sendSecret({ k:"vote", round:v.card.round, n:v.card.night, t:vt });
+      LIVE.probe(1200);
+      render();
+      return;
+    }
     if(b.hasAttribute("data-pick") && v && v.card && v.card.opts){
       var t = b.getAttribute("data-pick");
       if(S.pending ? S.pending.t === t : v.card.pick === t) return;
@@ -441,6 +527,14 @@ document.addEventListener("DOMContentLoaded", function(){
       sendSecret({ k:"pick", round:v.card.round, night:v.card.night, t:S.pending.t });
       if(!now) LIVE.probe(1500);   /* ما وصل تأكيد من ثانيتين: نشك بالاتصال */
     }
+    if(S.vpend && v && v.card && (now || t - S.vpend.at > 2000)){
+      S.vpend.at = t;
+      sendSecret({ k:"vote", round:v.card.round, n:S.vpend.n, t:S.vpend.t });
+      if(!now) LIVE.probe(1500);
+    }
+    S.dPend.forEach(function(p){
+      if(now || t - p.at > 3000){ p.at = t; sendSecret({ k:"dchat", round:p.round, t:p.t, cid:p.cid }); }
+    });
     S.chatPend.forEach(function(p){
       if(now || t - p.at > 3000){ p.at = t; sendSecret({ k:"chat", round:p.round, t:p.t, cid:p.cid }); }   /* (v37) كل 3 ثواني بدل 6 */
     });

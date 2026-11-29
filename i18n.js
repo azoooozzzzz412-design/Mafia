@@ -25,7 +25,7 @@
   if(lang === "en"){
     document.documentElement.setAttribute("lang", "en");
     document.documentElement.setAttribute("dir", "ltr");
-    document.write('<script src="i18n-en.js?v=24"><\/script>');
+    document.write('<script src="i18n-en.js?v=26"><\/script>');
   }
   /* زر اللغة: أي عنصر فيه data-lang-btn */
   function wire(){

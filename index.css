@@ -47,6 +47,10 @@ section.view{ animation:viewIn .45s var(--ease) both; }
   .topbar.stacked .nav-pills::-webkit-scrollbar{ display:none; }
   .topbar.stacked .nav-pills button{ flex:0 0 auto; padding:7px 10px; gap:6px; }
 }
+@media (min-width:641px) and (max-width:1100px){
+  /* (v39) صاروا 11 زر: نضغطهم شوي بهالعرض عشان الزر الأخير ما ينقص على شاشة 1024 (الشريط يبقى ينسحب لو ضاق أكثر) */
+  .topbar.stacked .nav-pills button{ padding:7px 6px; gap:5px; font-size:.82rem; }
+}
 .teams-btn, .buzz-btn-top, .bal-chip, .plan-chip{
   display:inline-flex; align-items:center; gap:7px; min-height:40px;
   background:var(--glass); border:1px solid var(--line-2); color:var(--tx);
@@ -165,9 +169,10 @@ section.view{ animation:viewIn .45s var(--ease) both; }
 .sec-title{ display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin:6px 0 14px; }
 .sec-title h3{ font-family:var(--f-display); font-weight:700; font-size:1.15rem; }
 .sec-title span{ color:var(--tx-3); font-size:.84rem; }
-.mode-grid{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:14px; }   /* 9 ألعاب = 3×3 */
-@media (max-width:900px){ .mode-grid{ grid-template-columns:repeat(2, minmax(0, 1fr)); } .mode-grid .mode-card[data-view="rope"]{ grid-column:1 / -1; } }
-@media (max-width:560px){ .mode-grid{ grid-template-columns:1fr; } }
+.mode-grid{ display:flex; flex-wrap:wrap; justify-content:center; gap:14px; }   /* 3 بالصف فوق 900px و2 فوق 560px، والصف الناقص ينتصّف (10 ألعاب = 3+3+3+1 / 2×5) */
+.mode-grid > .mode-card{ flex:0 0 calc((100% - 28px) / 3); min-width:0; }
+@media (max-width:900px){ .mode-grid > .mode-card{ flex-basis:calc((100% - 14px) / 2); } }
+@media (max-width:560px){ .mode-grid > .mode-card{ flex-basis:100%; } }
 .mode-card{
   position:relative; overflow:hidden; text-align:right; color:var(--tx);
   display:flex; flex-direction:column; align-items:flex-start; gap:10px; min-height:196px;
@@ -564,6 +569,8 @@ section.gated .game-body, section.gated .game-only{ display:none !important; }
 .mo-row{ display:flex; gap:16px; flex-wrap:wrap; margin:0 6px 16px; font-size:.86rem; }
 .mo-link{ color:var(--tx-2); text-decoration:underline; text-underline-offset:3px; }
 .mo-link:hover{ color:var(--tx); }
+button.mo-link{ background:none; border:0; padding:0; font:inherit; cursor:pointer; text-align:inherit; }
+.m-round.mo-round{ text-align:start; margin:0 6px 16px; }   /* (v39) سطر الرصيد/التجربة بشاشة المافيا أونلاين: على محاذاة الروابط اللي فوقه */
 .mo-code{ font-family:var(--f-mono, monospace); direction:ltr; unicode-bidi:isolate; letter-spacing:.12em; color:var(--mafia-bright); }
 @media (max-width:560px){ .mafia-online{ flex-wrap:wrap; } .mafia-online .mo-art{ width:58px; height:82px; } .mafia-online .mo-txt{ flex-basis:calc(100% - 80px); } .mafia-online .mo-go{ width:100%; text-align:center; } }
 .mafia-panel{ position:relative; padding:24px; border-radius:var(--r-xl); border:1px solid var(--line-2); box-shadow:var(--sh-1); background:radial-gradient(ellipse 70% 45% at 50% -8%, rgba(239,68,68,.16), transparent 70%), linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.015));
@@ -696,6 +703,42 @@ section.gated .game-body, section.gated .game-only{ display:none !important; }
 .mcw-m p{ margin-top:2px; font-size:.96rem; line-height:1.7; overflow-wrap:anywhere; }
 .mcw-empty{ text-align:center; color:var(--tx-3); font-size:.88rem; padding:16px; }
 .mcw-note{ font-size:.78rem; color:var(--tx-3); margin-top:10px; text-align:center; }
+/* (v38) ليل/نهار: نتيجة الليلة، التصويت، الأموات، شات المحقق */
+.m-night .mn-head .btn-primary{ min-height:36px; }
+.m-night .mn-chatbtn.det{ border-color:var(--v-line); }
+.m-night .mn-hint{ margin:0 0 8px; padding:7px 10px; border-radius:10px; background:rgba(245,158,11,.1); border:1px solid rgba(245,158,11,.3); }
+.m-night .mn-res{ margin:6px 0; padding:9px 12px; border-radius:12px; background:rgba(255,255,255,.04); border:1px solid var(--line-2); font-size:.9rem; line-height:1.9; }
+.m-night .mn-res.bad{ border-color:rgba(239,68,68,.4); background:rgba(239,68,68,.1); }
+.m-night .mn-res.ok{ border-color:rgba(34,197,94,.4); background:rgba(34,197,94,.08); }
+.m-night .mn-vm{ display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
+.m-night .mn-h > span:first-child{ white-space:nowrap; }   /* شاشة ضيقة: العنوان ما ينكسر سطرين جنب الأزرار */
+.m-night .mn-vm .btn-ghost.on{ border-color:var(--v); background:var(--v-soft); }
+.m-night .mn-vm .btn-ghost:disabled{ opacity:.45; }
+.m-night .mn-outs{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.m-night .mn-g .btn-primary{ margin-top:8px; }
+.m-night li .btn-sm{ min-height:30px; padding:3px 10px; font-size:.78rem; }
+.m-night .mn-dead li > span{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+.p-card.dead{ opacity:1; border-style:dashed; }
+.p-card.dead .pc-top, .p-card.dead .pc-status{ opacity:.5; }
+.p-card.dead .pc-rev{ margin-top:8px; width:100%; }
+.mcw-tabs{ display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
+.mcw-tabs .btn-ghost.on{ border-color:var(--v); background:var(--v-soft); }
+.mcw-choice{ font-size:.9rem; line-height:1.8; margin-bottom:8px; padding:8px 12px; border-radius:12px; background:rgba(255,255,255,.04); border:1px solid var(--line-2); }
+.mcw-choice em{ font-style:normal; font-weight:700; }
+.mcw-choice em.bad{ color:var(--mafia-bright); }
+.mcw-choice em.ok{ color:var(--ok); }
+.mcw-choice .dim{ color:var(--tx-3); }
+.mcw-m.host{ background:var(--v-soft); border-color:var(--v-line); }
+.mcw-m.host .mcw-h b{ color:var(--v-hi); }
+.mcw-form{ display:flex; gap:8px; margin-top:10px; }
+.mcw-form input{ flex:1; min-width:0; min-height:42px; padding:8px 12px; border-radius:12px; border:1px solid var(--line-2); background:rgba(255,255,255,.04); color:var(--tx); font:inherit; }
+.mcw-form input:focus{ outline:none; border-color:var(--v); }
+.mcw-form input:disabled, .mcw-form button:disabled{ opacity:.45; }
+.mn-ties{ display:grid; gap:8px; max-height:58vh; overflow-y:auto; }
+.mn-ties.two{ grid-template-columns:repeat(2, minmax(0, 1fr)); }
+.mn-ties.two [data-tie=""]{ grid-column:1 / -1; }
+.mn-ties .mn-lock{ font-size:.88rem; color:var(--tx-2); line-height:1.8; margin-bottom:4px; }
+.m-night .mn-again{ margin-top:10px; padding-top:10px; border-top:1px dashed var(--line-2); }
 .m-round button{ background:none; border:none; color:var(--v-hi); font-weight:700; text-decoration:underline; text-underline-offset:3px; font-size:.86rem; }
 
 /* ================= الحروف ================= */

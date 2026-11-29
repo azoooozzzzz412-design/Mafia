@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<script src="i18n.js?v=24"></script>
+<script src="i18n.js?v=26"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>طاولة السهرة — ألعاب جماعية للسهرات بالعربي</title>
 <meta name="description" content="ألعاب جماعية للسهرات بالعربي: سين جيم، الحروف، تحدي الصور، حزر العلم، حطها على راسك، التمثيل الصامت وطريق المليون. شاشة وحدة والجوالات تصير أزرار، ومخطط السهرة يرتّب لكم الجولات — جرّب كل لعبة مجانًا.">
@@ -35,7 +35,7 @@
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
 <script defer src="config.js"></script>
 <!-- صفحة اللعب 3 ملفات: هذي الصفحة + الشكل (index.css) + الكود (index.js آخر الصفحة). ارفعهم الثلاثة مع بعض -->
-<link rel="stylesheet" href="index.css?v=25">
+<link rel="stylesheet" href="index.css?v=27">
 </head>
 
 <body>
@@ -228,6 +228,7 @@
         <p data-cms="games.charades.desc" data-cms-max="200">مثّل الفيلم أو المسلسل بدون كلام، وفريقك يحاول يخمّن قبل الوقت.</p>
         <p data-cms="games.million.desc" data-cms-max="200">سؤال وأربع خيارات تصعب درجة درجة — على الكرسي الحار بالمساعدات، أو الكل يجاوب من جواله.</p>
         <p data-cms="games.mafia.desc" data-cms-max="200">وزّع أدوار المافيا والمحقق والطبيب سرًا، وكل لاعب يشوف دوره بجواله.</p>
+        <p data-cms="games.mafia_online.desc" data-cms-max="200">العبوا المافيا أونلاين — كل واحد من بيته بجواله: مايك وشات وطاولة 3D، والراوي يدير اللعبة والأدوار سرّية.</p>
         <p data-cms="games.rope.desc" data-cms-max="200">من 2 لين 8 لاعبين مربوطين بحبل — امشوا مع بعض، اقفزوا، وامسكوا اللي يطيح لين توصلون. جوالاتكم أيادي تحكم.</p>
       </div>
     </section>
@@ -320,6 +321,7 @@
     <button data-view="million" type="button"><svg class="ic"><use href="#i-million"/></svg>المليون</button>
     <button data-view="rope" type="button"><svg class="ic"><use href="#i-rope"/></svg>مربوطين</button>
     <button data-view="mafia" type="button"><svg class="ic"><use href="#i-mafia"/></svg>المافيا</button>
+    <button data-view="mafia_online" type="button"><svg class="ic"><use href="#i-mafia"/></svg>المافيا أونلاين</button>
   </nav>
   <div class="top-actions" id="topActions">
     <button class="lang-btn" type="button" data-lang-btn="short" translate="no">EN</button>
@@ -428,6 +430,13 @@
         <span class="g-tile"><svg class="ic"><use href="#i-mafia"/></svg></span><span class="mc-badge" data-badge="mafia"></span>
         <h3>المافيا</h3>
         <p>وزّع أدوار المافيا والمحقق والطبيب سرًا، وكل لاعب يشوف دوره بجواله.</p>
+        <span class="mc-cta">ابدأ اللعبة<svg class="ic"><use href="#i-arrow"/></svg></span>
+        <span class="mc-art" aria-hidden="true"><svg class="ic"><use href="#i-mafia"/></svg></span>
+      </button>
+      <button class="mode-card" data-view="mafia_online" type="button" style="--accent:var(--mafia);--accent-bright:var(--mafia-bright)">
+        <span class="g-tile"><svg class="ic"><use href="#i-mafia"/></svg></span><span class="mc-badge" data-badge="mafia_online"></span>
+        <h3>المافيا أونلاين <span class="mc-new">جديدة</span></h3>
+        <p>كل واحد من بيته بجواله — مايك وشات وطاولة 3D، والراوي يدير الأدوار سرًا.</p>
         <span class="mc-cta">ابدأ اللعبة<svg class="ic"><use href="#i-arrow"/></svg></span>
         <span class="mc-art" aria-hidden="true"><svg class="ic"><use href="#i-mafia"/></svg></span>
       </button>
@@ -595,12 +604,11 @@
     <div class="game-body"><div class="rp-host" id="ropeHost"></div></div>
   </section>
 
-  <!-- MAFIA -->
-  <section id="view-mafia" class="view" hidden>
+  <!-- MAFIA ONLINE -->
+  <section id="view-mafia_online" class="view" hidden>
     <div class="back-row"><button class="back-btn" data-view="home" type="button">→ الرئيسية</button></div>
     <div class="mode-header" style="--accent:var(--mafia);--accent-bright:var(--mafia-bright)">
-      <div class="mh-main"><span class="g-tile"><svg class="ic"><use href="#i-mafia"/></svg></span><div><h2>المافيا</h2><p id="mafiaSubtitle">اكتب أسماء اللاعبين، وكل واحد يمسح الباركود بجواله ويشوف دوره سرًا.</p></div></div>
-      <span class="case-stamp" id="mafiaCaseStamp"></span>
+      <div class="mh-main"><span class="g-tile"><svg class="ic"><use href="#i-mafia"/></svg></span><div><h2>المافيا أونلاين</h2><p>تفتح غرفة وترسل الرابط — كل لاعب يدخل من جواله ومن بيته.</p></div></div>
     </div>
     <a class="mafia-online" href="mafia.html?host=1" id="mafiaOnline">
       <span class="mo-art" aria-hidden="true"></span>
@@ -608,6 +616,17 @@
       <span class="mo-go">افتح غرفة ←</span>
     </a>
     <div class="mo-row"><a class="mo-link" href="mafia.html">عندي رمز غرفة</a><a class="mo-link" href="mafia.html" id="mafiaRejoin" hidden>ارجع لغرفتك <b class="mo-code" id="mafiaRejoinCode"></b></a></div>
+    <div class="m-round mo-round" id="moRoundLine"></div>
+  </section>
+
+  <!-- MAFIA -->
+  <section id="view-mafia" class="view" hidden>
+    <div class="back-row"><button class="back-btn" data-view="home" type="button">→ الرئيسية</button></div>
+    <div class="mode-header" style="--accent:var(--mafia);--accent-bright:var(--mafia-bright)">
+      <div class="mh-main"><span class="g-tile"><svg class="ic"><use href="#i-mafia"/></svg></span><div><h2>المافيا</h2><p id="mafiaSubtitle">اكتب أسماء اللاعبين، وكل واحد يمسح الباركود بجواله ويشوف دوره سرًا.</p></div></div>
+      <span class="case-stamp" id="mafiaCaseStamp"></span>
+    </div>
+    <div class="mo-row"><button class="mo-link mo-cross" data-view="mafia_online" type="button">تبون كل واحد يلعب من بيته؟ جرّبوا المافيا أونلاين ←</button></div>
     <div class="mafia-panel">
       <span class="rivet tl"></span><span class="rivet tr"></span><span class="rivet bl"></span><span class="rivet br"></span>
       <div class="intake" id="mafiaIntake">
@@ -740,9 +759,22 @@
   <div class="modal m-chatw" role="dialog" aria-modal="true" aria-labelledby="mcwTitle">
     <button class="ticket-close" id="mcwClose" aria-label="إغلاق" type="button">✕</button>
     <h3 id="mcwTitle" style="font-size:1.25rem;margin-bottom:4px">💬 شات العصابة</h3>
+    <div class="mcw-tabs" id="mcwTabs" hidden></div>
     <p class="mcw-sub" id="mcwSub"></p>
+    <p class="mcw-choice" id="mcwChoice" hidden></p>
     <div class="mcw-list" id="mcwList" aria-live="polite"></div>
-    <p class="mcw-note">يشوفه بس اللي بالعصابة، وأنت. ويتحدث لحاله أول ما تجي رسالة.</p>
+    <!-- (v38) المقدّم يكتب: للعصابة أو للمحقق -->
+    <form class="mcw-form" id="mcwForm" autocomplete="off"><input id="mcwIn" maxlength="200" placeholder="اكتب للعصابة…" enterkeyhint="send" aria-label="رسالة"><button class="btn-primary btn-sm" id="mcwSend" type="submit">إرسال</button></form>
+    <p class="mcw-note" id="mcwNote">يشوفه بس اللي بالعصابة، وأنت. ويتحدث لحاله أول ما تجي رسالة.</p>
+  </div>
+</div>
+
+<!-- (v38) تعادل بين ضحايا المافيا: المقدّم يقرر -->
+<div class="modal-overlay" id="mTieOverlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mTieTitle">
+    <button class="ticket-close" id="mTieClose" aria-label="إغلاق" type="button">✕</button>
+    <h3 id="mTieTitle" style="font-size:1.25rem;margin-bottom:12px;padding-inline:38px">المافيا ما اتفقوا — مين الضحية؟</h3>
+    <div class="mn-ties" id="mTieList"></div>
   </div>
 </div>
 
@@ -973,6 +1005,6 @@
 <script src="sec.js?v=26"></script>
 <script src="cfg.js?v=8"></script>
 <script src="live.js?v=1"></script>
-<script src="index.js?v=35"></script>
+<script src="index.js?v=37"></script>
 </body>
 </html>
